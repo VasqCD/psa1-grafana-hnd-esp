@@ -106,7 +106,8 @@ if [[ -z "${SOLO_PASO}" || "${SOLO_PASO}" == "7" ]]; then
     msg "${C_VERDE}${C_NEGRITA}Instalacion terminada: MySQL y Grafana desplegados.${C_FIN}"
     msg "  Dashboard : http://${IP_VM:-localhost}:${GRAFANA_PUERTO}/d/${GRAFANA_DASHBOARD_UID}"
     msg "  Usuario   : ${GRAFANA_USUARIO_ADMIN}"
-    msg "  Clave     : ${CLAVE_GRAFANA:-(ver ${ARCHIVO_CREDENCIALES})}"
+    # La clave va solo a la pantalla (fd 3), nunca al log: msg() copiaria el secreto en LOG_INSTALL
+    printf '  Clave     : %s\n' "${CLAVE_GRAFANA:-(ver ${ARCHIVO_CREDENCIALES})}" >&3
     msg "  Credenciales de MySQL y Grafana: ${ARCHIVO_CREDENCIALES} (solo root)"
     msg "  Log completo: ${LOG_INSTALL}"
 fi
