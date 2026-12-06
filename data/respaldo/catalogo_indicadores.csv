@@ -1,0 +1,41 @@
+codigo,indicador,categoria,unidad,descripcion_original
+NY.GDP.MKTP.CD,pib_usd,Economía,USD corrientes,GDP (current US$)
+NY.GDP.PCAP.CD,pib_per_capita_usd,Economía,USD corrientes,GDP per capita (current US$)
+NY.GDP.MKTP.KD.ZG,pib_crecimiento_pct,Economía,% anual,GDP growth (annual %)
+NV.AGR.TOTL.ZS,agricultura_pct_pib,Economía,% del PIB,"Agriculture, forestry, and fishing, value added (% of GDP)"
+NV.IND.TOTL.ZS,industria_pct_pib,Economía,% del PIB,"Industry (including construction), value added (% of GDP)"
+NV.SRV.TOTL.ZS,servicios_pct_pib,Economía,% del PIB,"Services, value added (% of GDP)"
+NE.EXP.GNFS.CD,exportaciones_usd,Economía,USD corrientes,Exports of goods and services (current US$)
+NE.IMP.GNFS.CD,importaciones_usd,Economía,USD corrientes,Imports of goods and services (current US$)
+NE.EXP.GNFS.ZS,exportaciones_pct_pib,Economía,% del PIB,Exports of goods and services (% of GDP)
+NE.IMP.GNFS.ZS,importaciones_pct_pib,Economía,% del PIB,Imports of goods and services (% of GDP)
+BX.TRF.PWKR.DT.GD.ZS,remesas_pct_pib,Economía,% del PIB,"Personal remittances, received (% of GDP)"
+FP.CPI.TOTL.ZG,inflacion_pct,Economía,% anual,"Inflation, consumer prices (annual %)"
+SP.POP.TOTL,poblacion_total,Demografía,habitantes,"Population, total"
+SP.URB.TOTL.IN.ZS,poblacion_urbana_pct,Demografía,% población,Urban population (% of total population)
+SP.RUR.TOTL.ZS,poblacion_rural_pct,Demografía,% población,Rural population (% of total population)
+SP.POP.GROW,crecimiento_poblacion_pct,Demografía,% anual,Population growth (annual %)
+SP.DYN.TFRT.IN,fecundidad_hijos_por_mujer,Demografía,hijos por mujer,"Fertility rate, total (births per woman)"
+SP.DYN.LE00.IN,esperanza_vida_anios,Demografía,años,"Life expectancy at birth, total (years)"
+SE.ADT.LITR.ZS,alfabetizacion_adultos_pct,Educación,% 15+ años,"Literacy rate, adult total (% of people ages 15 and above)"
+SE.PRM.NENR,matricula_neta_primaria_pct,Educación,%,"School enrollment, primary (% net)"
+SE.SEC.NENR,matricula_neta_secundaria_pct,Educación,%,"School enrollment, secondary (% net)"
+SE.TER.ENRR,matricula_bruta_terciaria_pct,Educación,%,"School enrollment, tertiary (% gross)"
+SE.XPD.TOTL.GD.ZS,gasto_educacion_pct_pib,Educación,% del PIB,"Government expenditure on education, total (% of GDP)"
+EG.ELC.ACCS.ZS,electricidad_total_pct,Infraestructura,% población,Access to electricity (% of population)
+EG.ELC.ACCS.UR.ZS,electricidad_urbana_pct,Infraestructura,% población urbana,"Access to electricity, urban (% of urban population)"
+EG.ELC.ACCS.RU.ZS,electricidad_rural_pct,Infraestructura,% población rural,"Access to electricity, rural (% of rural population)"
+IT.NET.USER.ZS,internet_usuarios_pct,Infraestructura,% población,Individuals using the Internet (% of population)
+IT.CEL.SETS.P2,lineas_moviles_por_100,Infraestructura,por 100 hab.,Mobile cellular subscriptions (per 100 people)
+IT.NET.BBND.P2,banda_ancha_fija_por_100,Infraestructura,por 100 hab.,Fixed broadband subscriptions (per 100 people)
+SH.XPD.CHEX.GD.ZS,gasto_salud_total_pct_pib,Salud,% del PIB,Current health expenditure (% of GDP)
+SH.XPD.GHED.GD.ZS,gasto_salud_publico_pct_pib,Salud,% del PIB,Domestic general government health expenditure (% of GDP)
+SH.XPD.OOPC.CH.ZS,gasto_bolsillo_pct_gasto_salud,Salud,% gasto salud,Out-of-pocket expenditure (% of current health expenditure)
+SH.MED.PHYS.ZS,medicos_por_1000_hab,Salud,"por 1,000 hab.","Physicians (per 1,000 people)"
+SH.MED.BEDS.ZS,camas_hospital_por_1000_hab,Salud,"por 1,000 hab.","Hospital beds (per 1,000 people)"
+SP.DYN.IMRT.IN,mortalidad_infantil_por_1000,Salud,"por 1,000 nacidos vivos","Mortality rate, infant (per 1,000 live births)"
+HDR.hdi,idh,Desarrollo humano,índice 0-1,PNUD HDR 2025
+HDR.le,idh_esperanza_vida,Desarrollo humano,años,PNUD HDR 2025
+HDR.eys,idh_anios_esperados_escolaridad,Desarrollo humano,años,PNUD HDR 2025
+HDR.mys,idh_anios_promedio_escolaridad,Desarrollo humano,años,PNUD HDR 2025
+HDR.gnipc,idh_ingreso_per_capita_ppa,Desarrollo humano,USD PPA 2021,PNUD HDR 2025

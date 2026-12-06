@@ -1,0 +1,15 @@
+descargas/
+salida/
+*.log
+.psa1_credenciales
+*credenciales*
+*.env.local
+__pycache__/
+*.pyc
+venv/
+# Auxiliares de LaTeX
+*.aux
+*.toc
+*.out
+*.log
+*.synctex.gz
