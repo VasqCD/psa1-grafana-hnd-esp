@@ -104,7 +104,12 @@ if [[ -z "${SOLO_PASO}" || "${SOLO_PASO}" == "7" ]]; then
     CLAVE_GRAFANA="$(cred_get "${CRED_GRAFANA_ADMIN}")"
     msg ""
     msg "${C_VERDE}${C_NEGRITA}Instalacion terminada: MySQL y Grafana desplegados.${C_FIN}"
-    msg "  Dashboard : http://${IP_VM:-localhost}:${GRAFANA_PUERTO}/d/${GRAFANA_DASHBOARD_UID}"
+    if [[ "${GRAFANA_ACCESO_ANONIMO}" == "si" ]]; then
+        msg "  Ver el dashboard (sin clave, solo lectura):"
+        msg "      http://${IP_VM:-localhost}:${GRAFANA_PUERTO}/d/${GRAFANA_DASHBOARD_UID}"
+    fi
+    msg "  Panel de administracion de Grafana (con clave):"
+    msg "      http://${IP_VM:-localhost}:${GRAFANA_PUERTO}/login"
     msg "  Usuario   : ${GRAFANA_USUARIO_ADMIN}"
     # La clave va solo a la pantalla (fd 3), nunca al log: msg() copiaria el secreto en LOG_INSTALL
     printf '  Clave     : %s\n' "${CLAVE_GRAFANA:-(ver ${ARCHIVO_CREDENCIALES})}" >&3

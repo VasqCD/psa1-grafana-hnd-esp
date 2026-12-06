@@ -141,11 +141,39 @@ chown "${GRAFANA_USUARIO_SISTEMA}:${GRAFANA_USUARIO_SISTEMA}" "${GRAFANA_DIR_DAS
 # Contexto SELinux correcto en todo lo aprovisionado
 restorecon -Rv "${DIR_DS}" "${DIR_DB}" "${DIR_DB_PADRE}" >/dev/null 2>&1 || true
 
+# --- 4b. Acceso anonimo de solo lectura (opcional, GRAFANA_ACCESO_ANONIMO en config.env) ---
+# Se activa con variables de entorno GF_* en el EnvironmentFile del servicio (no se edita
+# grafana.ini). Un bloque marcado permite quitarlo o cambiarlo sin tocar el resto.
+MARCA_INI="# >>> psa1 acceso anonimo >>>"
+MARCA_FIN="# <<< psa1 acceso anonimo <<<"
+BLOQUE_ANON=""
+if [[ "${GRAFANA_ACCESO_ANONIMO}" == "si" ]]; then
+    BLOQUE_ANON="${MARCA_INI}
+GF_AUTH_ANONYMOUS_ENABLED=true
+GF_AUTH_ANONYMOUS_ORG_ROLE=${GRAFANA_ROL_ANONIMO}
+${MARCA_FIN}"
+fi
+# Archivo actual sin el bloque viejo + bloque nuevo (si aplica)
+sed "/^${MARCA_INI}\$/,/^${MARCA_FIN}\$/d" "${GRAFANA_SYSCONFIG}" >"${TMP_DIR}/sysconfig"
+[[ -z "${BLOQUE_ANON}" ]] || printf '%s\n' "${BLOQUE_ANON}" >>"${TMP_DIR}/sysconfig"
+CAMBIO_ANON=0
+if ! cmp -s "${TMP_DIR}/sysconfig" "${GRAFANA_SYSCONFIG}"; then
+    install -m 644 -o root -g root "${TMP_DIR}/sysconfig" "${GRAFANA_SYSCONFIG}"
+    restorecon "${GRAFANA_SYSCONFIG}" 2>/dev/null || true
+    CAMBIO_ANON=1
+    info "Acceso anonimo de solo lectura: ${GRAFANA_ACCESO_ANONIMO}"
+fi
+
 # --- 5. Servicio ---
 # Primera vez: enable --now (ya lee el aprovisionamiento al arrancar). Si ya corria y el
 # datasource cambio, se recarga por API (paso 8) para no reiniciar innecesariamente.
 if servicio_activo "${GRAFANA_SERVICIO}"; then
     systemctl enable "${GRAFANA_SERVICIO}"
+    # Las variables GF_* solo se leen al arrancar: si cambio el acceso anonimo, reiniciar
+    if [[ "${CAMBIO_ANON}" -eq 1 ]]; then
+        info "Reiniciando ${GRAFANA_SERVICIO} para aplicar el acceso anonimo"
+        systemctl restart "${GRAFANA_SERVICIO}"
+    fi
 else
     info "Iniciando ${GRAFANA_SERVICIO}"
     systemctl enable --now "${GRAFANA_SERVICIO}"

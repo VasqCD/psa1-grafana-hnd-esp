@@ -46,6 +46,11 @@ rm -f "${GRAFANA_DIR_PROV}/datasources/mysql.yaml" "${GRAFANA_DIR_PROV}/dashboar
 rm -rf "${GRAFANA_DIR_DASHBOARDS}"
 if servicio_activo "${GRAFANA_SERVICIO}"; then systemctl restart "${GRAFANA_SERVICIO}"; fi
 
+# Acceso anonimo: quitar el bloque marcado de /etc/sysconfig/grafana-server
+if [[ -f "${GRAFANA_SYSCONFIG}" ]]; then
+    sed -i "/^# >>> psa1 acceso anonimo >>>\$/,/^# <<< psa1 acceso anonimo <<<\$/d" "${GRAFANA_SYSCONFIG}"
+fi
+
 # --- 3. Firewall ---
 if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
     firewall-cmd --permanent --remove-port="${GRAFANA_PUERTO}/tcp" >/dev/null 2>&1 || true
