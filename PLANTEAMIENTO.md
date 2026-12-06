@@ -98,7 +98,7 @@ psa1-grafana-hnd-esp/
 
 Instalación final esperada, la que verá el docente:
 ```bash
-git clone https://github.com/<usuario>/psa1-grafana-hnd-esp.git
+git clone https://github.com/VasqCD/psa1-grafana-hnd-esp.git
 cd psa1-grafana-hnd-esp
 sudo ./install.sh
 # → al final imprime: URL http://<IP>:3000, usuario/clave y resumen de filas cargadas
