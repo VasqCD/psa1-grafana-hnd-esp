@@ -1,0 +1,25 @@
+# ---------------------------------------------------------------
+# Plantilla del datasource MySQL (Grafana). NO es el archivo final.
+# 05_grafana.sh reemplaza los marcadores entre doble arroba con sed (valores de
+# config.env y la clave de ARCHIVO_CREDENCIALES) y escribe el resultado en
+# ${GRAFANA_DIR_PROV}/datasources/. La clave nunca se versiona.
+# Formato: https://grafana.com/docs/grafana/latest/datasources/mysql/configure/
+# ---------------------------------------------------------------
+apiVersion: 1
+
+datasources:
+  - name: PSA1 MySQL
+    type: mysql
+    uid: @@GRAFANA_DATASOURCE_UID@@
+    access: proxy
+    url: localhost:@@MYSQL_PUERTO@@
+    user: @@MYSQL_USUARIO_GRAFANA@@
+    isDefault: true
+    editable: false
+    jsonData:
+      database: @@MYSQL_BD@@
+      maxOpenConns: 10
+      maxIdleConns: 5
+      connMaxLifetime: 14400
+    secureJsonData:
+      password: "@@MYSQL_PASSWORD_GRAFANA@@"

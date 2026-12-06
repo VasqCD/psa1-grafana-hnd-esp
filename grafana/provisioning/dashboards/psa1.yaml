@@ -1,0 +1,17 @@
+# ---------------------------------------------------------------
+# Proveedor de dashboards (Grafana). 05_grafana.sh reemplaza el marcador de la ruta
+# con el valor de config.env y copia el resultado a ${GRAFANA_DIR_PROV}/dashboards/.
+# Formato: https://grafana.com/docs/grafana/latest/administration/provisioning/
+# ---------------------------------------------------------------
+apiVersion: 1
+
+providers:
+  - name: psa1
+    orgId: 1
+    folder: ''
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: false
+    options:
+      path: @@GRAFANA_DIR_DASHBOARDS@@
