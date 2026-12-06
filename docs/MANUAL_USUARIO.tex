@@ -1,0 +1,460 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue!60!black,citecolor=black]{hyperref}
+
+\title{Fundamentos Socioeconómicos: Honduras vs España\\[0.5em]
+\large Manual de usuario}
+\author{Christian Nolberto Vásquez Dubón \and Helmer Canales}
+\date{\today}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\Large Universidad Tecnológica de Honduras (UTH)\par}
+  \vspace{0.5cm}
+  {\large Asignatura: Programación para Sistemas Abiertos I\par}
+  \vspace{3cm}
+  {\Huge\bfseries Fundamentos Socioeconómicos:\par}
+  \vspace{0.3cm}
+  {\Huge\bfseries Honduras vs España\par}
+  \vspace{1cm}
+  {\LARGE Manual de usuario\par}
+  \vfill
+  {\large Christian Nolberto Vásquez Dubón\par}
+  {\large Helmer Canales\par}
+  \vspace{1cm}
+  {\large \today\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%--------------------------------------------------------------------
+\section{Qué es este dashboard}
+
+El dashboard \textbf{Fundamentos Socioeconómicos: Honduras vs España} es una página web que muestra, en gráficas y tablas, la evolución de indicadores económicos, demográficos, educativos, de infraestructura, de salud y de desarrollo humano de Honduras y de España.
+
+Su objetivo es que cualquier persona pueda comparar ambos países sin tener conocimientos técnicos. Cada gráfica responde una pregunta concreta, por ejemplo: ¿cuánto creció el producto interno bruto (PIB) de Honduras en los últimos años?, ¿qué porcentaje de hondureños usa internet?, o ¿cómo se reparte la población entre los departamentos del país?
+
+Datos generales:
+\begin{itemize}
+  \item \textbf{Países:} Honduras y España.
+  \item \textbf{Periodo:} 1980 a 2025 (algunos indicadores tienen menos años disponibles, como se explica en la sección 8).
+  \item \textbf{Fuentes de los datos:}
+  \begin{itemize}
+    \item Banco Mundial, base de indicadores del desarrollo mundial (WDI).
+    \item Programa de las Naciones Unidas para el Desarrollo (PNUD), Informe sobre Desarrollo Humano 2025, para el Índice de Desarrollo Humano (IDH).
+    \item Humanitarian Data Exchange (HDX), con la proyección de población 2024 por departamento de Honduras, publicada por OCHA.
+  \end{itemize}
+  \item \textbf{Cantidad de indicadores:} 42 indicadores nacionales, más la población por departamento de Honduras.
+\end{itemize}
+
+%--------------------------------------------------------------------
+\section{Cómo entrar}
+
+El dashboard está instalado en un servidor (una máquina virtual) y se ve desde cualquier navegador web conectado a la misma red. En las direcciones siguientes, \texttt{IP-de-la-VM} es la dirección IP que el instalador muestra al terminar, por ejemplo \texttt{192.168.1.50}.
+
+\subsection{Ver el dashboard sin clave}
+
+Escriba en el navegador la siguiente dirección. No necesita usuario ni contraseña, pero solo podrá mirar las gráficas, no modificarlas:
+
+\begin{center}
+  \texttt{http://IP-de-la-VM:3000/d/psa1-hnd-esp}
+\end{center}
+
+\subsection{Entrar como administrador}
+
+Si necesita modificar paneles o administrar Grafana, entre por la página de acceso:
+
+\begin{center}
+  \texttt{http://IP-de-la-VM:3000/login}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Usuario:} \texttt{admin}
+  \item \textbf{Clave:} la muestra el instalador en la pantalla al terminar, en la línea \emph{Clave}. También se guarda en el archivo \texttt{/root/.psa1\_credenciales}, que solo puede leer el usuario root del servidor.
+\end{itemize}
+
+\subsection{Cómo leer los colores}
+
+En todas las gráficas, \textbf{Honduras aparece en azul} y \textbf{España en rojo}. Así, un mismo color siempre significa el mismo país.
+
+%--------------------------------------------------------------------
+\section{Cómo leer una gráfica}
+
+La mayoría de las gráficas son \emph{series de tiempo}: el eje horizontal muestra los años y el eje vertical muestra el valor del indicador. Cada línea representa un país.
+
+\begin{itemize}
+  \item \textbf{Leyenda:} debajo de cada gráfica aparecen los nombres de los países con su color. Si hace clic en un nombre de la leyenda, la línea de ese país se oculta o se muestra.
+  \item \textbf{Ver valores exactos:} coloque el cursor sobre la línea. Aparecerá un recuadro con el año, el país y el valor exacto.
+  \item \textbf{Definición y fuente:} en la esquina superior izquierda de cada panel (el título de la gráfica) hay un ícono con la letra \emph{i} dentro de un círculo. Al colocar el cursor sobre él aparece la definición del indicador y su fuente.
+  \item \textbf{Un solo país en una gráfica:} algunos paneles solo tienen datos de un país, porque el otro no reporta ese indicador. Es el caso de la composición del PIB de España antes de 1995 o de algunos indicadores de salud. Esto no es un error; se explica en la sección 8.
+\end{itemize}
+
+%--------------------------------------------------------------------
+\section{Recorrido por el dashboard}
+
+El dashboard está dividido en \emph{filas}. Cada fila es un bloque con un título en color, por ejemplo \emph{Resumen} o \emph{Economía}. Puede contraer o expandir una fila haciendo clic en su título. A continuación se describen las filas en el orden en que aparecen.
+
+Las capturas que aparecen en este manual muestran el dashboard con el rango de tiempo de 1980 a 2025. Los valores que vea en su pantalla pueden ser distintos si los datos se actualizan.
+
+%--- 4.1 Resumen
+\subsection{Resumen}
+
+Es la primera fila. Muestra, de un vistazo, el dato más reciente de Honduras y España para seis indicadores clave: PIB, PIB per cápita, IDH, población, uso de internet y acceso a electricidad. Debajo aparece una tabla con el último año disponible de cada indicador y de cada país.
+
+Paneles de esta fila:
+\begin{itemize}
+  \item \textbf{PIB (último dato)}, \textbf{PIB per cápita (último dato)}, \textbf{IDH (último dato)}, \textbf{Población (último dato)}, \textbf{Internet (último dato)} y \textbf{Electricidad (último dato)}: cada uno muestra el valor de España y de Honduras.
+  \item \textbf{Último valor de los indicadores}: tabla con las columnas Categoría, Indicador, País, Año, Valor y Unidad. Puede desplazarla hacia abajo para ver los 42 indicadores.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{img/01_resumen_y_departamentos.png}
+  \caption{Captura de la fila Resumen y de la fila Población por departamento.}
+  \label{fig:01}
+\end{figure}
+
+%--- 4.2 Población por departamento
+\subsection{Población por departamento}
+
+Muestra cómo se reparte la población de Honduras entre sus 18 departamentos. Fuente: OCHA/HDX, proyección de población 2024.
+
+Paneles de esta fila:
+\begin{itemize}
+  \item \textbf{Población por departamento (mayor a menor)}: barras horizontales ordenadas de mayor a menor población.
+  \item \textbf{Participación por departamento}: gráfica circular con el porcentaje que representa cada departamento del total nacional.
+  \item \textbf{Población y porcentaje nacional por departamento}: tabla con la población total, mujeres, hombres y el porcentaje nacional de cada departamento.
+\end{itemize}
+
+La proyección corresponde al año 2024, por lo que estos paneles muestran una sola fecha y no una serie de años.
+
+%--- 4.3 Composición del PIB
+\subsection{Composición del PIB}
+
+Muestra de qué sectores proviene el PIB, en porcentaje del total: agricultura, industria y servicios. Cada año aparece como una barra apilada de tres colores. Hay un panel para Honduras y otro para España.
+
+Paneles de esta fila:
+\begin{itemize}
+  \item \textbf{Composición del PIB: Honduras (\% del PIB)}.
+  \item \textbf{Composición del PIB: España (\% del PIB)}. Solo tiene datos a partir de 1995.
+\end{itemize}
+
+%--- 4.4 Evolución del IDH
+\subsection{Evolución del IDH}
+
+Muestra la evolución del Índice de Desarrollo Humano (IDH) de ambos países desde 1990, junto con sus cuatro componentes. El IDH va de 0 a 1, y mientras más cerca de 1, mayor desarrollo humano.
+
+Paneles de esta fila:
+\begin{itemize}
+  \item \textbf{Índice de Desarrollo Humano (IDH): Honduras vs España}.
+  \item \textbf{Componente del IDH: esperanza de vida al nacer (años)}.
+  \item \textbf{Componente del IDH: años esperados de escolaridad}.
+  \item \textbf{Componente del IDH: años promedio de escolaridad}.
+  \item \textbf{Componente del IDH: ingreso nacional bruto per cápita (USD PPA 2021)}.
+\end{itemize}
+
+Estos mismos cinco paneles se repiten en la fila \emph{Desarrollo humano} (sección 4.10), con títulos ligeramente más cortos.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{img/02_idh_y_economia.png}
+  \caption{Captura de la fila Evolución del IDH y de los primeros paneles de la fila Economía.}
+  \label{fig:02}
+\end{figure}
+
+%--- 4.5 Economía
+\subsection{Economía}
+
+Reúne 14 indicadores sobre la producción, el comercio y los precios. Son los indicadores que permiten responder preguntas como ¿cuánto vale la economía?, ¿cuánto compra y vende el país al exterior? o ¿cuánto dinero envían los migrantes a casa?
+
+Paneles de esta fila:
+\begin{itemize}
+  \item \textbf{PIB (USD corrientes)} y \textbf{PIB per cápita (USD corrientes)}.
+  \item \textbf{Crecimiento del PIB (\% anual)}.
+  \item \textbf{Agricultura (\% del PIB)}, \textbf{Industria (\% del PIB)} y \textbf{Servicios (\% del PIB)}.
+  \item \textbf{Exportaciones de bienes y servicios (USD corrientes)} e \textbf{Importaciones de bienes y servicios (USD corrientes)}.
+  \item \textbf{Exportaciones de bienes y servicios (\% del PIB)} e \textbf{Importaciones de bienes y servicios (\% del PIB)}.
+  \item \textbf{Balanza comercial (USD corrientes)} y \textbf{Balanza comercial (\% del PIB)}. Un valor positivo es superávit (se vende más de lo que se compra) y uno negativo es déficit.
+  \item \textbf{Remesas recibidas (\% del PIB)}.
+  \item \textbf{Inflación, precios al consumidor (\% anual)}.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{Indicadores de la fila Economía}
+  \begin{tabular}{@{}p{7.2cm}p{3.6cm}p{3.6cm}@{}}
+    \toprule
+    Indicador & Unidad & Fuente \\
+    \midrule
+    PIB (USD corrientes) & USD & Banco Mundial (WDI) \\
+    PIB per cápita (USD corrientes) & USD & Banco Mundial (WDI) \\
+    Crecimiento del PIB & \% anual & Banco Mundial (WDI) \\
+    Agricultura, industria y servicios & \% del PIB & Banco Mundial (WDI) \\
+    Exportaciones e importaciones & USD & Banco Mundial (WDI) \\
+    Exportaciones e importaciones & \% del PIB & Banco Mundial (WDI) \\
+    Balanza comercial & USD y \% del PIB & Cálculo con datos del Banco Mundial \\
+    Remesas recibidas & \% del PIB & Banco Mundial (WDI) \\
+    Inflación de precios al consumidor & \% anual & Banco Mundial (WDI) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%--- 4.6 Demografía
+\subsection{Demografía}
+
+Muestra cuántas personas viven en cada país, dónde viven (ciudad o campo), cuánto crece la población, cuántos hijos tienen en promedio las mujeres y cuánto viven las personas.
+
+Paneles de esta fila: \textbf{Población total}, \textbf{Población urbana (\% del total)}, \textbf{Población rural (\% del total)}, \textbf{Crecimiento de la población (\% anual)}, \textbf{Tasa de fecundidad (hijos por mujer)} y \textbf{Esperanza de vida al nacer (años)}.
+
+\begin{table}[H]
+  \centering
+  \caption{Indicadores de la fila Demografía}
+  \begin{tabular}{@{}p{7.2cm}p{3.6cm}p{3.6cm}@{}}
+    \toprule
+    Indicador & Unidad & Fuente \\
+    \midrule
+    Población total & habitantes & Banco Mundial (WDI) \\
+    Población urbana y rural & \% del total & Banco Mundial (WDI) \\
+    Crecimiento de la población & \% anual & Banco Mundial (WDI) \\
+    Tasa de fecundidad & hijos por mujer & Banco Mundial (WDI) \\
+    Esperanza de vida al nacer & años & Banco Mundial (WDI) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%--- 4.7 Educación
+\subsection{Educación}
+
+Muestra el acceso a la educación y el gasto que el Estado destina a ella. Algunos indicadores de España casi no tienen datos (sección 8).
+
+Paneles de esta fila: \textbf{Alfabetización de adultos (\% de 15 años o más)}, \textbf{Matrícula neta en primaria (\%)}, \textbf{Matrícula neta en secundaria (\%)}, \textbf{Matrícula bruta en educación terciaria (\%)} y \textbf{Gasto en educación (\% del PIB)}.
+
+\begin{table}[H]
+  \centering
+  \caption{Indicadores de la fila Educación}
+  \begin{tabular}{@{}p{7.2cm}p{3.6cm}p{3.6cm}@{}}
+    \toprule
+    Indicador & Unidad & Fuente \\
+    \midrule
+    Alfabetización de adultos & \% de personas de 15 años o más & Banco Mundial (WDI) \\
+    Matrícula neta en primaria & \% & Banco Mundial (WDI) \\
+    Matrícula neta en secundaria & \% & Banco Mundial (WDI) \\
+    Matrícula bruta en educación terciaria & \% & Banco Mundial (WDI) \\
+    Gasto en educación & \% del PIB & Banco Mundial (WDI) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{img/03_economia_demografia_educacion.png}
+  \caption{Captura de la parte final de la fila Economía, y de las filas Demografía y Educación.}
+  \label{fig:03}
+\end{figure}
+
+%--- 4.8 Infraestructura
+\subsection{Infraestructura}
+
+Muestra el acceso a la electricidad, el uso de internet y la telefonía. El término \emph{penetración de internet} del informe se explica en el glosario (sección 9).
+
+Paneles de esta fila: \textbf{Acceso a electricidad (\% de la población)}, \textbf{Acceso a electricidad, zona urbana (\% de la población urbana)}, \textbf{Acceso a electricidad, zona rural (\% de la población rural)}, \textbf{Usuarios de internet (\% de la población)}, \textbf{Suscripciones a telefonía móvil (por cada 100 personas)} y \textbf{Suscripciones a banda ancha fija (por cada 100 personas)}.
+
+\begin{table}[H]
+  \centering
+  \caption{Indicadores de la fila Infraestructura}
+  \begin{tabular}{@{}p{7.2cm}p{3.6cm}p{3.6cm}@{}}
+    \toprule
+    Indicador & Unidad & Fuente \\
+    \midrule
+    Acceso a electricidad (total, urbano y rural) & \% de la población & Banco Mundial (WDI) \\
+    Usuarios de internet & \% de la población & Banco Mundial (WDI) \\
+    Suscripciones a telefonía móvil & por cada 100 personas & Banco Mundial (WDI) \\
+    Suscripciones a banda ancha fija & por cada 100 personas & Banco Mundial (WDI) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%--- 4.9 Salud
+\subsection{Salud}
+
+Muestra cuánto se gasta en salud, qué parte paga directamente la familia, cuántos médicos y camas hay y cuántos niños mueren antes de cumplir un año.
+
+Paneles de esta fila: \textbf{Gasto corriente en salud (\% del PIB)}, \textbf{Gasto público en salud (\% del PIB)}, \textbf{Gasto de bolsillo en salud (\% del gasto en salud)}, \textbf{Médicos (por cada 1.000 habitantes)}, \textbf{Camas de hospital (por cada 1.000 habitantes)} y \textbf{Mortalidad infantil (por cada 1.000 nacidos vivos)}.
+
+\begin{table}[H]
+  \centering
+  \caption{Indicadores de la fila Salud}
+  \begin{tabular}{@{}p{7.2cm}p{3.6cm}p{3.6cm}@{}}
+    \toprule
+    Indicador & Unidad & Fuente \\
+    \midrule
+    Gasto corriente en salud & \% del PIB & Banco Mundial (WDI) \\
+    Gasto público en salud & \% del PIB & Banco Mundial (WDI) \\
+    Gasto de bolsillo en salud & \% del gasto en salud & Banco Mundial (WDI) \\
+    Médicos & por cada 1.000 habitantes & Banco Mundial (WDI) \\
+    Camas de hospital & por cada 1.000 habitantes & Banco Mundial (WDI) \\
+    Mortalidad infantil & por cada 1.000 nacidos vivos & Banco Mundial (WDI) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{img/04_infraestructura_y_salud.png}
+  \caption{Captura de las filas Infraestructura, Salud y el inicio de Desarrollo humano.}
+  \label{fig:04}
+\end{figure}
+
+%--- 4.10 Desarrollo humano
+\subsection{Desarrollo humano}
+
+Repite los indicadores del IDH con su fuente, el PNUD, para tenerlos juntos al final del dashboard. Son los mismos cinco paneles de la sección 4.4.
+
+\begin{table}[H]
+  \centering
+  \caption{Indicadores de la fila Desarrollo humano}
+  \begin{tabular}{@{}p{7.2cm}p{3.6cm}p{3.6cm}@{}}
+    \toprule
+    Indicador & Unidad & Fuente \\
+    \midrule
+    Índice de Desarrollo Humano (IDH) & índice de 0 a 1 & PNUD (HDR 2025) \\
+    Esperanza de vida al nacer & años & PNUD (HDR 2025) \\
+    Años esperados de escolaridad & años & PNUD (HDR 2025) \\
+    Años promedio de escolaridad & años & PNUD (HDR 2025) \\
+    Ingreso nacional bruto per cápita & USD PPA 2021 & PNUD (HDR 2025) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{img/05_desarrollo_humano_y_explorador.png}
+  \caption{Captura de la fila Desarrollo humano y de la fila Explorador.}
+  \label{fig:05}
+\end{figure}
+
+%--- 4.11 Explorador
+\subsection{Explorador}
+
+Es la última fila. Muestra una sola gráfica cuyo indicador usted elige. Se explica en la sección 6.
+
+%--------------------------------------------------------------------
+\section{Cómo cambiar el rango de tiempo}
+
+El dashboard abre con el rango de 1980 a 2025, en la zona horaria UTC. Para cambiarlo:
+
+\begin{enumerate}
+  \item Ubique el selector de fechas en la parte superior derecha de la pantalla. Muestra algo como \texttt{1980-01-01 00:00:00 to 2025-12-31 23:59:59 UTC}.
+  \item Haga clic en el selector y elija un rango predefinido de la lista, o escriba las fechas de inicio y fin.
+  \item Para volver al rango original, use el botón de restablecer del selector, o recargue la página con la dirección del dashboard.
+\end{enumerate}
+
+Recuerde que el rango solo oculta o muestra años; no cambia los datos. Si elige un periodo en el que un indicador no tiene datos, el panel aparecerá vacío.
+
+%--------------------------------------------------------------------
+\section{Cómo usar el Explorador}
+
+El Explorador le permite ver cualquier indicador sin recorrer las filas:
+
+\begin{enumerate}
+  \item En la parte superior izquierda, busque el selector llamado \textbf{Indicador}. Por defecto muestra \texttt{pib\_usd}.
+  \item Haga clic en el selector. Aparece la lista de los 42 indicadores, con su nombre interno (por ejemplo, \texttt{idh}, \texttt{internet\_usuarios\_pct} o \texttt{balanza\_comercial\_usd}).
+  \item Elija el indicador que le interese. La gráfica del panel \textbf{Explorador} se actualiza y su título muestra el nombre del indicador elegido.
+\end{enumerate}
+
+Si no recuerda qué significa un nombre interno, busque el indicador en las filas anteriores: su título legible aparece en el panel correspondiente, con el ícono de información.
+
+%--------------------------------------------------------------------
+\section{Cómo exportar un panel}
+
+Puede descargar los datos de cualquier panel para usarlos en otro programa, como una hoja de cálculo:
+
+\begin{enumerate}
+  \item Coloque el cursor sobre el título del panel. Aparece un pequeño menú con tres puntos o una flecha; ábralo.
+  \item Elija \textbf{Inspect} y después \textbf{Data}.
+  \item Haga clic en \textbf{Download CSV}. El archivo se guarda en su computadora y puede abrirse en Excel o LibreOffice.
+\end{enumerate}
+
+Para compartir, puede copiar la dirección de la página, que ya tiene el rango de tiempo elegido, o tomar una captura de pantalla del panel.
+
+%--------------------------------------------------------------------
+\section{Datos que faltan y por qué no son errores}
+
+Algunas gráficas tienen huecos o líneas que empiezan tarde. Esto ocurre porque las fuentes oficiales no tienen esos datos. Ninguno de los siguientes casos es un error del dashboard:
+
+\begin{itemize}
+  \item \textbf{España no tiene composición del PIB antes de 1995} en el Banco Mundial. Por eso el panel de España empieza en ese año.
+  \item \textbf{La electricidad de España aparece siempre en 100 \%.} Es el valor que reporta la fuente para todo el periodo, por eso la línea es plana.
+  \item \textbf{Algunos indicadores de educación casi no tienen datos para España}, por ejemplo la alfabetización de adultos. La fuente publica pocas mediciones para ese país.
+  \item \textbf{El IDH empieza en 1990}, porque el PNUD no lo calcula para años anteriores.
+  \item \textbf{El gasto en salud empieza en 2000}, porque la fuente no publica datos de ese indicador antes de esa fecha.
+\end{itemize}
+
+Si encuentra un hueco que no está en esta lista, revise el ícono de información del panel para conocer la fuente y su periodo.
+
+%--------------------------------------------------------------------
+\section{Glosario}
+
+En la siguiente tabla se explican los ocho términos del informe. La última columna indica en qué fila del dashboard puede verlos.
+
+\begin{longtable}{@{}p{3.6cm}p{7.6cm}p{3.6cm}@{}}
+  \toprule
+  Término & Definición corta & Dónde verlo \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Término & Definición corta & Dónde verlo \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  PIB & Valor de todos los bienes y servicios producidos en el país en un año. Mide el tamaño de la economía. & Resumen; Economía; Crecimiento del PIB \\
+  Composición del PIB & Parte del PIB que aporta cada sector: agricultura, industria y servicios. & Composición del PIB; Economía \\
+  Balanza comercial & Diferencia entre lo que el país vende al exterior y lo que compra. Positiva es superávit y negativa es déficit. & Economía \\
+  IDH & Índice de 0 a 1 que combina salud, educación e ingreso. Más cerca de 1, mayor desarrollo humano. & Resumen; Evolución del IDH; Desarrollo humano \\
+  Población por departamento & Número de habitantes de cada uno de los 18 departamentos de Honduras. & Población por departamento \\
+  Cobertura de energía eléctrica & Porcentaje de la población que tiene acceso a electricidad. & Resumen; Infraestructura \\
+  Cobertura de salud & Qué tanto se gasta en salud, cuántos médicos y camas hay y cuántos niños mueren antes de un año. & Resumen; Salud; Demografía (esperanza de vida) \\
+  Penetración de internet & Porcentaje de personas que usan internet, y suscripciones de telefonía móvil y banda ancha por cada 100 personas. & Resumen; Infraestructura \\
+  \end{longtable}
+
+%--------------------------------------------------------------------
+\section{Preguntas frecuentes}
+
+\subsection*{¿Necesito instalar algo para ver el dashboard?}
+No. Solo necesita un navegador web y la dirección \texttt{http://IP-de-la-VM:3000/d/psa1-hnd-esp}, con la IP que le indiquen.
+
+\subsection*{No abre la página. ¿Qué reviso?}
+Confirme que la dirección tenga el puerto \texttt{3000} y que el servidor esté encendido. Si sigue sin abrir, pida a quien instaló el sistema que revise que el servicio de Grafana esté activo.
+
+\subsection*{¿Por qué un panel está vacío?}
+Puede deberse a que el rango de fechas elegido no tiene datos para ese indicador, o a que la fuente no publica ese dato para ese país. Revise la sección 8 y el ícono de información del panel.
+
+\subsection*{¿Por qué la gráfica de España solo tiene datos desde cierto año?}
+Porque la fuente oficial no reporta ese indicador antes de esa fecha. Consulte la sección 8.
+
+\subsection*{¿Los datos son de la fuente oficial?}
+Sí. Los datos vienen del Banco Mundial, del PNUD y de HDX, y cada panel indica su fuente en el ícono de información.
+
+\subsection*{¿Puedo cambiar un valor o agregar un indicador?}
+Con la cuenta de administrador puede modificar los paneles, pero los datos provienen de las fuentes oficiales. Para actualizar los datos se vuelve a ejecutar el instalador, lo que lo descarga de nuevo.
+
+\subsection*{Perdí la clave de administrador. ¿Qué hago?}
+La clave se guarda en \texttt{/root/.psa1\_credenciales}. Solo el usuario root del servidor puede leerla. Si no tiene acceso a ese archivo, pida a la persona que administra el servidor que la consulte.
+
+\subsection*{¿Por qué las cifras de Honduras y España aparecen en distintos años en la tabla de Resumen?}
+Cada indicador se publica con distinto retraso. La tabla muestra el último año con dato para cada país y para cada indicador, por eso el año puede variar.
+
+\end{document}

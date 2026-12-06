@@ -1,0 +1,770 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{fondocodigo}{gray}{0.95}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  breakatwhitespace=false,
+  frame=single,
+  backgroundcolor=\color{fondocodigo},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  upquote=true,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  aboveskip=8pt,
+  belowskip=8pt
+}
+
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Large Universidad Tecnológica de Honduras (UTH)\par}
+\vspace{0.5cm}
+{\large Programación para Sistemas Abiertos I\par}
+\vspace{3cm}
+{\Huge\bfseries Fundamentos Socioeconómicos: Honduras vs España\par}
+\vspace{1cm}
+{\LARGE Manual técnico\par}
+\vspace{4cm}
+{\large Autores:\par}
+\vspace{0.3cm}
+{\large Christian Nolberto Vásquez Dubón\par}
+{\large Helmer Canales\par}
+\vspace{2.5cm}
+{\large 6 de diciembre de 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%% ------------------------------------------------------------------
+\section{Introducción y objetivo}
+
+Este manual describe la parte técnica del proyecto \emph{Fundamentos Socioeconómicos: Honduras vs España}, desarrollado para la asignatura Programación para Sistemas Abiertos I de la Universidad Tecnológica de Honduras (UTH). Su propósito es documentar la arquitectura, la instalación automatizada, el modelo de datos, el aprovisionamiento de Grafana y la operación del sistema, de modo que un técnico pueda reproducir, auditar o modificar la instalación.
+
+El objetivo del laboratorio es instalar, en una máquina virtual con Rocky Linux, un sistema que:
+
+\begin{itemize}
+  \item se instala con un único script de Bash, sin pasos manuales;
+  \item descarga las bases de datos de fuentes oficiales (Banco Mundial, PNUD y HDX);
+  \item instala MySQL y lo alimenta con los datos mediante un modelo relacional normalizado;
+  \item instala Grafana y deja configurado un datasource y un dashboard que muestran los 42 indicadores del proyecto y la población por departamento de Honduras.
+\end{itemize}
+
+El análisis comprende a Honduras (HND) y España (ESP) entre 1980 y 2025. El código se distribuye desde un repositorio de GitHub que se clona e instala.
+
+%% ------------------------------------------------------------------
+\section{Entorno de ejecución}
+
+La instalación se probó sobre una máquina virtual local (VMware) con las características de la Tabla~\ref{tab:entorno}.
+
+\begin{table}[htbp]
+\centering
+\caption{Entorno de la máquina virtual de prueba}
+\label{tab:entorno}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Componente & Valor \\
+\midrule
+Sistema operativo & Rocky Linux 10.3 \\
+Procesador y memoria & 2 CPU, 3.5 GB de RAM \\
+Disco & aproximadamente 25 GB \\
+Python del sistema & Python 3.12 \\
+Base de datos & MySQL 8.4.13 (paquete \texttt{mysql8.4-server}) \\
+Visualización & Grafana 13.3.2 (repositorio oficial \texttt{rpm.grafana.com}) \\
+Seguridad de SELinux & Enforcing \\
+Cortafuegos & firewalld activo \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las instrucciones originales del planteamiento asumían Rocky Linux 8 o 9. El entorno real es Rocky Linux 10.3, por lo que los nombres de paquetes y repositorios se verificaron en esa versión. El script valida únicamente que el identificador del sistema sea \texttt{rocky} (función \texttt{check\_rocky} de \texttt{scripts/lib.sh}) y no restringe la versión mayor.
+
+Antes de instalar conviene revisar dos conflictos. Si está instalado \texttt{mariadb-server}, el paso 1 aborta, porque MariaDB no puede coexistir con el MySQL requerido. Si ya existe un Grafana instalado, el paso 5 lo reutiliza sin reinstalarlo.
+
+%% ------------------------------------------------------------------
+\section{Arquitectura}
+
+El flujo de datos atraviesa seis etapas. Cada una corresponde a uno o más scripts de la carpeta \texttt{scripts/}:
+
+\begin{lstlisting}[language={}]
+Fuentes oficiales (Banco Mundial, PNUD, HDX)
+        |  curl (02_descargar_datos.sh)
+        v
+/opt/psa1/descargas/  (ZIP y CSV crudos)
+        |  python3 etl/unificar_datos.py (03_etl.sh)
+        v
+/opt/psa1/salida/*.csv  (limpios, formato largo)
+        |  LOAD DATA LOCAL INFILE -> tablas staging -> INSERT...SELECT normalizado (04_cargar_mysql.sh)
+        v
+MySQL 8: BD socioeconomico (modelo relacional y vistas)
+        |  datasource MySQL aprovisionado (usuario de solo lectura)
+        v
+Grafana (puerto 3000): dashboard aprovisionado desde JSON
+\end{lstlisting}
+
+Las etapas se describen a continuación:
+
+\begin{itemize}
+  \item \textbf{Descarga.} El paso 2 baja cuatro archivos con reintentos y los valida. Si alguna descarga falla, deja una marca de respaldo y el ETL usa los CSV limpios guardados en \texttt{data/respaldo/}.
+  \item \textbf{ETL.} El paso 3 prepara un entorno virtual de Python con pandas, ejecuta \texttt{etl/unificar\_datos.py} y valida el resultado antes de publicarlo en \texttt{/opt/psa1/salida/}.
+  \item \textbf{Carga.} El paso 4 crea el esquema, carga los CSV en tablas de staging, normaliza los datos hacia el modelo relacional y crea las vistas que consume Grafana.
+  \item \textbf{Visualización.} El paso 5 instala Grafana, configura el datasource MySQL con un usuario de solo lectura y genera el dashboard a partir de la tabla \texttt{indicador}.
+  \item \textbf{Seguridad de red.} El paso 6 abre el puerto 3000 en firewalld y comprueba que SELinux esté en modo Enforcing.
+  \item \textbf{Verificación.} El paso 7 ejecuta 18 comprobaciones automáticas sobre servicios, base de datos, Grafana, datasource y dashboard.
+\end{itemize}
+
+%% ------------------------------------------------------------------
+\section{Estructura del repositorio}
+
+\begin{lstlisting}
+psa1-grafana-hnd-esp/
++-- .gitattributes
++-- .gitignore
++-- PLANTEAMIENTO.md        contexto y especificaciones del proyecto
++-- README.md
++-- config.env              variables configurables (rutas, puertos, URLs)
++-- install.sh              punto de entrada: sudo ./install.sh
++-- uninstall.sh            revierte la instalación
++-- scripts/
+|   +-- lib.sh              funciones comunes (mensajes, trap, credenciales)
+|   +-- 00_prerequisitos.sh
+|   +-- 01_mysql.sh
+|   +-- 02_descargar_datos.sh
+|   +-- 03_etl.sh
+|   +-- 04_cargar_mysql.sh
+|   +-- 05_grafana.sh
+|   +-- 06_firewall_selinux.sh
+|   +-- 07_verificar.sh
++-- etl/
+|   +-- unificar_datos.py   ETL: fuentes oficiales a CSV limpios
+|   +-- generar_dashboard.py  genera el JSON del dashboard
++-- sql/
+|   +-- 01_schema.sql       tablas normalizadas y staging
+|   +-- 02_carga.sql        staging a tablas finales
+|   +-- 03_vistas.sql       vistas para Grafana
+|   +-- 04_seed_indicadores.sql  títulos y términos del informe
++-- grafana/
+|   +-- provisioning/datasources/mysql.yaml
+|   +-- provisioning/dashboards/psa1.yaml
+|   +-- dashboards/hnd_esp.json
++-- data/respaldo/          CSV limpios de respaldo
++-- docs/
+    +-- MANUAL_TECNICO.tex  este manual
+    +-- img/                capturas del dashboard
+\end{lstlisting}
+
+Las carpetas cumplen las funciones siguientes:
+
+\begin{itemize}
+  \item \texttt{install.sh} y \texttt{uninstall.sh} son los únicos scripts que el usuario ejecuta directamente. El primero orquesta los pasos y el segundo revierte la instalación.
+  \item \texttt{config.env} concentra todo lo configurable. Los scripts no contienen rutas, puertos ni URLs fijas.
+  \item \texttt{data/respaldo/} guarda los CSV limpios que produce el ETL, no los archivos crudos descargados. Sirve para instalar aunque las fuentes oficiales no estén disponibles.
+  \item \texttt{grafana/dashboards/hnd\_esp.json} es una copia del dashboard generado. El paso 5 la usa solo si el generador falla.
+\end{itemize}
+
+%% ------------------------------------------------------------------
+\section{Instalación y uso}
+
+\subsection{Requisitos previos}
+
+\begin{itemize}
+  \item Una máquina virtual con Rocky Linux 10.3 (o compatible con \texttt{ID=rocky}).
+  \item Acceso a internet para descargar los paquetes y las fuentes oficiales.
+  \item Un usuario con privilegios de \texttt{sudo}.
+  \item El puerto 3000 libre y sin \texttt{mariadb-server} instalado (el paso 1 lo verifica).
+\end{itemize}
+
+\subsection{Instalación}
+
+\begin{lstlisting}[language=bash]
+git clone https://github.com/<usuario>/psa1-grafana-hnd-esp.git
+cd psa1-grafana-hnd-esp
+sudo ./install.sh
+\end{lstlisting}
+
+Al terminar, el script imprime la dirección del dashboard, la dirección del panel de administración, el usuario y la clave de Grafana. La clave se muestra solo en pantalla y no se escribe en el registro. Las demás credenciales quedan en \texttt{/root/.psa1\_credenciales}.
+
+\subsection{Opciones de install.sh}
+
+\begin{table}[htbp]
+\centering
+\caption{Opciones de línea de comandos}
+\label{tab:opciones}
+\begin{tabular}{@{}p{4.5cm}p{10cm}@{}}
+\toprule
+Opción & Efecto \\
+\midrule
+\verb|--sin-descarga| & Omite la descarga (paso 2) y usa los CSV limpios de \texttt{data/respaldo/}. \\
+\verb|--paso N| & Ejecuta solo el paso N, con N entre 0 y 7. \\
+\verb|--con-mqtt| & Intenta ejecutar \texttt{scripts/08\_nodered\_mqtt.sh}, opcional. En el repositorio actual ese script no existe, por lo que solo se muestra un aviso. \\
+\verb|-h|, \verb|--help| & Muestra la ayuda, tomada del encabezado de \texttt{install.sh}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Configuración}
+
+Todas las variables están en \texttt{config.env}, que se carga con \texttt{source} desde \texttt{scripts/lib.sh}. Las más relevantes se listan en la Tabla~\ref{tab:config}.
+
+\begin{table}[htbp]
+\centering
+\caption{Variables principales de config.env}
+\label{tab:config}
+\begin{tabular}{@{}p{5.5cm}p{4cm}p{5.5cm}@{}}
+\toprule
+Variable & Valor por defecto & Uso \\
+\midrule
+\texttt{PSA1\_HOME} & \texttt{/opt/psa1} & Raíz de trabajo (descargas, salida y venv) \\
+\texttt{MYSQL\_BD} & \texttt{socioeconomico} & Base de datos de MySQL \\
+\texttt{MYSQL\_USUARIO\_ETL} & \texttt{psa1\_etl} & Usuario de carga, con todos los privilegios sobre la base \\
+\texttt{MYSQL\_USUARIO\_GRAFANA} & \texttt{grafana\_ro} & Usuario de solo lectura para Grafana \\
+\texttt{MYSQL\_PAQUETES\_CANDIDATOS} & \texttt{mysql8.4-server mysql-server} & Nombres de paquete que se prueban en orden \\
+\texttt{PANDAS\_ESPEC} & \texttt{pandas<3} & Especificación de pandas para el entorno virtual \\
+\texttt{GRAFANA\_PUERTO} & \texttt{3000} & Puerto HTTP de Grafana \\
+\texttt{GRAFANA\_DASHBOARD\_UID} & \texttt{psa1-hnd-esp} & Identificador del dashboard \\
+\texttt{GRAFANA\_DATASOURCE\_UID} & \texttt{psa1-mysql} & Identificador del datasource \\
+\texttt{GRAFANA\_ACCESO\_ANONIMO} & \texttt{si} & Acceso anónimo de solo lectura (ver sección~\ref{sec:anonimo}) \\
+\texttt{ARCHIVO\_CREDENCIALES} & \texttt{/root/.psa1\_credenciales} & Claves generadas, con permisos 600 \\
+\texttt{LOG\_INSTALL} & \texttt{/var/log/psa1-install.log} & Registro completo de la instalación \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Desinstalación}
+
+\begin{lstlisting}[language=bash]
+sudo ./uninstall.sh            # pide escribir SI para continuar
+sudo ./uninstall.sh --si       # sin confirmación
+sudo ./uninstall.sh --si --paquetes
+\end{lstlisting}
+
+El script elimina la base de datos y los usuarios de MySQL del proyecto, el directorio \texttt{/opt/psa1}, el aprovisionamiento y el dashboard de Grafana, y el archivo de credenciales. La opción \verb|--paquetes| además desinstala MySQL y Grafana, borra \texttt{/var/lib/mysql} y elimina el repositorio de Grafana.
+
+\subsection{Resultado de una instalación limpia}
+
+En la máquina de prueba, una instalación limpia terminó en 4 min 27 s y las 18 verificaciones del paso 7 pasaron (18 de 18).
+
+%% ------------------------------------------------------------------
+\section{Descripción de los scripts}
+
+\subsection{lib.sh}
+
+Es la biblioteca común. Cada script la carga con \texttt{source} y tiene estas funciones:
+
+\begin{itemize}
+  \item \textbf{Mensajes.} \texttt{msg}, \texttt{info}, \texttt{aviso}, \texttt{ok} y \texttt{error} escriben en pantalla (descriptor 3) y copian el texto en el registro con fecha. \texttt{paso} imprime el encabezado \texttt{[n/8]} y \texttt{paso\_ok} marca el resultado.
+  \item \textbf{Colores.} Solo se activan si la salida es una terminal.
+  \item \textbf{Trap de errores.} \texttt{activar\_trap} instala un \texttt{trap} sobre \texttt{ERR}. La función \texttt{\_al\_fallar} indica el archivo, la línea y el comando que fallaron, y remite al registro.
+  \item \textbf{Entorno.} \texttt{check\_root} exige privilegios de root y \texttt{check\_rocky} exige \texttt{ID=rocky}.
+  \item \textbf{Credenciales.} \texttt{cred\_init} crea el archivo con permisos 600. \texttt{cred\_get} y \texttt{cred\_set} leen y escriben pares \texttt{clave=valor}. \texttt{cred\_generar} crea una clave aleatoria con \texttt{openssl rand -hex 16} solo si la clave no existe, lo que hace el proceso idempotente.
+  \item \textbf{Utilidades.} \texttt{paquete\_instalado} consulta \texttt{rpm} y \texttt{servicio\_activo} consulta \texttt{systemctl}.
+\end{itemize}
+
+\subsection{install.sh}
+
+Solo orquesta. Su secuencia es la siguiente:
+
+\begin{enumerate}
+  \item Lee las opciones (\verb|--sin-descarga|, \verb|--con-mqtt|, \verb|--paso N|) y las exporta a los pasos.
+  \item Ejecuta \texttt{check\_root} y \texttt{check\_rocky}, crea el registro \texttt{/var/log/psa1-install.log} con permisos 640 y reserva el descriptor 3 para la pantalla.
+  \item Recorre el arreglo \texttt{PASOS} en orden. Cada paso escribe su detalle en el registro y muestra en pantalla solo el resumen \texttt{[n/8] ... OK}.
+  \item Si un paso falla, muestra el código de salida, el número de paso y las últimas 15 líneas del registro, y termina con ese mismo código.
+  \item Al final de una corrida completa o del paso 7, imprime la dirección de Grafana, el usuario y la clave, y la ruta de las credenciales.
+\end{enumerate}
+
+\subsection{00\_prerequisitos.sh}
+
+\begin{itemize}
+  \item Verifica root y Rocky Linux.
+  \item Instala solo los paquetes base que faltan: \texttt{curl}, \texttt{ca-certificates}, \texttt{unzip}, \texttt{python3}, \texttt{python3-pip}, \texttt{openssl} y \texttt{tar}. Revisa cada paquete con \texttt{rpm} y no ejecuta \texttt{dnf} si ya están instalados. No hace una actualización completa del sistema.
+  \item Si \texttt{dnf} está ocupado o falla, reintenta hasta cinco veces con una espera de 15 segundos.
+  \item Crea \texttt{/opt/psa1}, \texttt{descargas} y \texttt{salida}.
+  \item Comprueba que \texttt{python3} pueda importar \texttt{venv} y \texttt{ensurepip}.
+\end{itemize}
+
+\subsection{01\_mysql.sh}
+
+\begin{itemize}
+  \item Aborta si \texttt{mariadb-server} está instalado. Después prueba los nombres de \texttt{MYSQL\_PAQUETES\_CANDIDATOS} y usa el primero que esté instalado o disponible en los repositorios. En Rocky 10.3 es \texttt{mysql8.4-server}.
+  \item Instala el servidor y el cliente, si no están ya.
+  \item Escribe \texttt{/etc/my.cnf.d/psa1.cnf} con \texttt{bind-address=127.0.0.1}, \texttt{character-set-server=utf8mb4} y \texttt{local\_infile=1} en \texttt{[mysqld]}, además de \texttt{local-infile=1} en \texttt{[mysql]}. Si el archivo cambia, reinicia el servicio.
+  \item Habilita e inicia \texttt{mysqld} y espera hasta 90 segundos a que responda. Comprueba con \texttt{SELECT VERSION()} que el servidor no sea MariaDB.
+  \item Genera las claves de \texttt{psa1\_etl} y \texttt{grafana\_ro} (una sola vez) y crea la base \texttt{socioeconomico} con \texttt{utf8mb4}.
+  \item Crea los usuarios con \texttt{caching\_sha2\_password}, en el ámbito \texttt{localhost}. Las claves viajan por la entrada estándar del cliente, no como argumentos visibles en \texttt{ps}.
+  \item Verifica tres condiciones: \texttt{local\_infile} activo en el servidor; que \texttt{grafana\_ro} vea la base por socket y por TCP; y que \texttt{grafana\_ro} no pueda crear tablas.
+\end{itemize}
+
+\subsection{02\_descargar\_datos.sh}
+
+\begin{itemize}
+  \item Descarga cuatro fuentes con \texttt{curl -fL}, tres reintentos, espera de 5 segundos, 20 segundos de tiempo de conexión y 300 segundos máximos por archivo. Cada descarga va a un archivo \texttt{.part} que solo se renombra si la validación es correcta.
+  \item Valida los ZIP del Banco Mundial con un tamaño mínimo de 100 KB (\texttt{TAMANO\_MIN\_ZIP}) y con \texttt{unzip -tq}. Valida los CSV con un tamaño mínimo y comprueba que no sean una página HTML de error.
+  \item Imprime una tabla con archivo, tamaño y estado (OK o RESPALDO).
+  \item Si alguna descarga falla, crea la marca \texttt{descargas/.usar\_respaldo} y avisa. El script termina con éxito para no dejar la instalación a medias. Si todo va bien, borra la marca.
+  \item Con \verb|--sin-descarga| se omite la descarga y se deja la misma marca.
+\end{itemize}
+
+\subsection{03\_etl.sh}
+
+\begin{itemize}
+  \item Camino normal: crea o reutiliza el entorno virtual \texttt{/opt/psa1/venv}, instala la especificación \texttt{PANDAS\_ESPEC} (\texttt{pandas<3}) y ejecuta \texttt{etl/unificar\_datos.py} con \verb|--entrada| y \verb|--salida|. La salida se escribe en un directorio temporal y solo se publica si pasa la validación.
+  \item La validación exige al menos \texttt{ESPERADO\_VALORES\_MIN} (3000) filas en el CSV largo, 42 indicadores distintos y 18 departamentos.
+  \item Camino de respaldo: si se usa \verb|--sin-descarga|, si existe la marca del paso 2 o si el ETL o su validación fallan, copia los CSV de \texttt{data/respaldo/} eliminando los retornos de carro de Windows.
+  \item Según la nota de \texttt{config.env}, pandas 2.3.3 y 3.1.2 generaron CSV idénticos en la prueba. Aun así, se fija \texttt{pandas<3} por estabilidad y reproducibilidad.
+\end{itemize}
+
+\subsection{04\_cargar\_mysql.sh}
+
+Es el paso de carga. Su secuencia es la siguiente:
+
+\begin{enumerate}
+  \item Lee la clave de \texttt{psa1\_etl} del archivo de credenciales y la coloca en un archivo temporal de modo 600. El cliente \texttt{mysql} se invoca siempre con \verb|--defaults-extra-file|.
+  \item Elige el origen de los CSV: \texttt{/opt/psa1/salida} o, si faltan o si se usa \texttt{SIN\_DESCARGA}, \texttt{data/respaldo/}.
+  \item Verifica los encabezados de los tres CSV. Si el ETL cambió las columnas, el script se detiene en lugar de cargar datos incorrectos.
+  \item Ejecuta \texttt{01\_schema.sql}, vacía las tablas de staging con \texttt{TRUNCATE} y carga cada CSV con \texttt{LOAD DATA LOCAL INFILE}. Después ejecuta \texttt{SHOW WARNINGS}, porque un \texttt{LOAD DATA LOCAL} descarta en silencio las filas que no puede convertir.
+  \item Compara el número de filas del CSV con el de la tabla de staging.
+  \item Valida el formato con expresiones regulares antes de normalizar: números, enteros, fechas y campos obligatorios.
+  \item Ejecuta \texttt{02\_carga.sql}, \texttt{04\_seed\_indicadores.sql} y \texttt{03\_vistas.sql}, en ese orden.
+  \item Compara el staging con las tablas finales y comprueba los criterios de éxito de \texttt{config.env}: 42 indicadores, 2 países, 18 departamentos, 18 filas de población y al menos 3000 valores.
+  \item Muestra el IDH de 2023 desde la vista \texttt{v\_series} como ejemplo (0.645 para Honduras y 0.918 para España).
+\end{enumerate}
+
+\subsection{05\_grafana.sh}
+
+\begin{enumerate}
+  \item Escribe el archivo \texttt{/etc/yum.repos.d/grafana.repo} con \texttt{baseurl=https://rpm.grafana.com}, \texttt{gpgcheck=1}, \texttt{repo\_gpgcheck=1} y la llave \texttt{https://rpm.grafana.com/gpg.key}. La llave se importa con \verb|rpm --import|.
+  \item Instala el paquete \texttt{grafana} (edición OSS), si no está instalado.
+  \item Genera la clave de administrador (\texttt{GRAFANA\_PASSWORD\_ADMIN}) una sola vez y la lee junto con la clave de \texttt{grafana\_ro}.
+  \item Rellena las plantillas de \texttt{grafana/provisioning} con \texttt{sed}, sustituyendo los marcadores \texttt{@@...@@}. El datasource queda en \texttt{/etc/grafana/provisioning/datasources/psa1-mysql.yaml} con modo 640, porque contiene la clave. El proveedor de dashboards queda en \texttt{/etc/grafana/provisioning/dashboards/psa1.yaml}.
+  \item Genera el dashboard con \verb|etl/generar_dashboard.py --estricto|, usando un archivo de configuración de MySQL temporal de modo 600. Si el generador falla y existe \texttt{grafana/dashboards/hnd\_esp.json}, usa ese archivo y avisa.
+  \item Instala el dashboard en \texttt{/var/lib/grafana/dashboards/psa1/hnd\_esp.json} solo si cambió, con dueño \texttt{grafana:grafana}.
+  \item Configura el acceso anónimo de solo lectura en \texttt{/etc/sysconfig/grafana-server}, dentro de un bloque marcado (sección~\ref{sec:anonimo}).
+  \item Habilita e inicia \texttt{grafana-server} y espera hasta 120 segundos a que \texttt{/api/health} responda con la base de datos en estado ok.
+  \item Aplica la clave de administrador con el CLI de Grafana solo si la clave guardada no funciona. La clave entra por la entrada estándar del comando (\verb|--password-from-stdin|).
+  \item Recarga por API el datasource y el proveedor de dashboards si sus archivos cambiaron.
+  \item Comprueba por API que el datasource conecta con MySQL y que el dashboard existe.
+\end{enumerate}
+
+\subsection{06\_firewall\_selinux.sh}
+
+\begin{itemize}
+  \item Instala y habilita firewalld si hace falta, y abre \texttt{3000/tcp} en la configuración permanente y en la sesión actual.
+  \item Comprueba que SELinux esté en Enforcing. El script no cambia el modo de SELinux ni desactiva firewalld. Si el modo es otro, solo emite un aviso.
+  \item Restaura el contexto de \texttt{/etc/grafana/provisioning} con \texttt{restorecon} y revisa si hay denegaciones recientes de \texttt{grafana} en el registro de auditoría.
+\end{itemize}
+
+\subsection{07\_verificar.sh}
+
+Ejecuta todas las comprobaciones sin detenerse en la primera falla. Imprime \texttt{[OK]} o \texttt{[FALLO]} por cada una, un resumen final y sale con código distinto de cero si alguna falló. La sección~\ref{sec:verificacion} detalla las 18 comprobaciones.
+
+\subsection{Criterios comunes}
+
+\begin{itemize}
+  \item \textbf{Idempotencia.} Cada script puede ejecutarse varias veces sin duplicar datos ni romper la configuración. Las claves se generan solo si faltan, las tablas usan \texttt{IF NOT EXISTS} o \texttt{CREATE OR REPLACE}, la carga usa \texttt{INSERT ... ON DUPLICATE KEY UPDATE}, y los archivos se reemplazan solo si cambió su contenido.
+  \item \textbf{Manejo de errores.} Todos los scripts usan \texttt{set -Eeuo pipefail} y el \texttt{trap} de \texttt{lib.sh}. El mensaje indica el archivo y la línea donde falló.
+  \item \textbf{Credenciales.} Se guardan en \texttt{/root/.psa1\_credenciales} con permisos 600 y nunca se incluyen en el repositorio. Las claves no se pasan como argumentos de línea de comandos.
+  \item \textbf{Registro.} Todo el detalle de comandos va a \texttt{/var/log/psa1-install.log}.
+\end{itemize}
+
+%% ------------------------------------------------------------------
+\section{Modelo de datos}
+
+La base \texttt{socioeconomico} tiene un modelo relacional normalizado. Las tablas finales se alimentan desde tablas de staging que son copias textuales de los CSV.
+
+\subsection{Tablas}
+
+\begin{table}[htbp]
+\centering
+\caption{Tablas de la base socioeconomico}
+\label{tab:tablas}
+\footnotesize
+\begin{tabular}{@{}p{3.8cm}p{3.2cm}p{3.6cm}p{4.2cm}@{}}
+\toprule
+Tabla & Llave primaria & Llaves foráneas & Contenido \\
+\midrule
+\texttt{pais} & \texttt{iso3} & ninguna & Países (HND y ESP) \\
+\texttt{categoria} & \texttt{id} & ninguna & Categorías temáticas, con nombre único \\
+\texttt{fuente} & \texttt{id} & ninguna & Fuentes, con nombre único y URL \\
+\texttt{indicador} & \texttt{id} & \texttt{categoria\_id}, \texttt{fuente\_id} & Indicadores con código, nombre técnico, título, unidad y término del informe \\
+\texttt{valor\_indicador} & (\texttt{pais\_iso3}, \texttt{indicador\_id}, \texttt{anio}) & \texttt{pais\_iso3}, \texttt{indicador\_id} & Valores anuales. La columna \texttt{fecha} es \texttt{anio-01-01} \\
+\texttt{departamento} & \texttt{codigo} & \texttt{pais\_iso3} & Departamentos de Honduras (HN01 a HN18) \\
+\texttt{poblacion\_departamento} & (\texttt{departamento\_codigo}, \texttt{anio}) & \texttt{departamento\_codigo} & Población, mujeres y hombres por departamento \\
+\texttt{stg\_largo}, \texttt{stg\_departamentos}, \texttt{stg\_catalogo} & ninguna & ninguna & Staging. Copias de los CSV en columnas \texttt{VARCHAR} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las columnas \texttt{pais\_iso3} y \texttt{indicador\_id} de \texttt{valor\_indicador} tienen índices por las llaves foráneas. Además, la tabla tiene el índice \texttt{idx\_ind\_fecha} sobre \texttt{(indicador\_id, fecha)} para las consultas de Grafana por rango de tiempo.
+
+\subsection{Relaciones}
+
+\begin{table}[htbp]
+\centering
+\caption{Relaciones entre tablas}
+\label{tab:relaciones}
+\begin{tabular}{@{}llp{7cm}@{}}
+\toprule
+Tabla padre & Tabla hija & Relación \\
+\midrule
+\texttt{pais} & \texttt{valor\_indicador} & Un país tiene muchos valores (1 a N) \\
+\texttt{indicador} & \texttt{valor\_indicador} & Un indicador tiene muchos valores (1 a N) \\
+\texttt{categoria} & \texttt{indicador} & Una categoría agrupa muchos indicadores (1 a N) \\
+\texttt{fuente} & \texttt{indicador} & Una fuente aporta muchos indicadores (1 a N) \\
+\texttt{pais} & \texttt{departamento} & Honduras tiene 18 departamentos (1 a N) \\
+\texttt{departamento} & \texttt{poblacion\_departamento} & Un departamento tiene un registro por año (1 a N) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Vistas para Grafana}
+
+El archivo \texttt{sql/03\_vistas.sql} crea tres vistas con \texttt{CREATE OR REPLACE VIEW}:
+
+\begin{itemize}
+  \item \textbf{v\_series.} Une \texttt{valor\_indicador} con \texttt{pais}, \texttt{indicador} y \texttt{categoria}. Entrega una fila por país, indicador y año, con textos legibles.
+  \item \textbf{v\_ultimo\_valor.} Filtra \texttt{v\_series} y conserva el último año con dato por país e indicador. Alimenta los paneles de resumen.
+  \item \textbf{v\_composicion\_pib.} Pivotea los indicadores \texttt{agricultura\_pct\_pib}, \texttt{industria\_pct\_pib} y \texttt{servicios\_pct\_pib} en columnas, para las barras apiladas.
+\end{itemize}
+
+\subsection{Usuarios y privilegios}
+
+\begin{table}[htbp]
+\centering
+\caption{Usuarios de MySQL del proyecto}
+\label{tab:usuarios}
+\begin{tabular}{@{}llp{7.5cm}@{}}
+\toprule
+Usuario & Privilegios & Uso \\
+\midrule
+\texttt{psa1\_etl} & \texttt{ALL PRIVILEGES} sobre \texttt{socioeconomico} & Carga de datos (scripts 04 y 07) \\
+\texttt{grafana\_ro} & \texttt{SELECT} sobre \texttt{socioeconomico} & Datasource de Grafana y consultas de verificación \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ambos usuarios son de \texttt{localhost} y usan \texttt{caching\_sha2\_password}. El script comprueba que \texttt{grafana\_ro} no pueda crear tablas. El usuario \texttt{root} de MySQL no recibe una clave del proyecto y se usa solo desde el socket Unix local.
+
+\subsection{Carga idempotente}
+
+El archivo \texttt{sql/02\_carga.sql} trata cada tipo de tabla de forma distinta. Las tablas con llave natural (\texttt{pais}, \texttt{departamento}, \texttt{valor\_indicador} y \texttt{poblacion\_departamento}) usan \texttt{INSERT ... SELECT ... ON DUPLICATE KEY UPDATE}. Las tablas con llave \texttt{AUTO\_INCREMENT} (\texttt{categoria}, \texttt{fuente} e \texttt{indicador}) insertan solo las filas que faltan, con \texttt{NOT EXISTS}, para no consumir identificadores en cada corrida. Además, una recarga elimina los valores que ya no aparecen en el CSV, de modo que la tabla refleja exactamente la última carga.
+
+%% ------------------------------------------------------------------
+\section{ETL y fuentes de datos}
+
+\subsection{Fuentes oficiales}
+
+Las cuatro URL están definidas en \texttt{config.env}:
+
+\begin{itemize}
+  \item \textbf{Banco Mundial, Honduras} (\texttt{WB\_HND.zip}): \url{https://api.worldbank.org/v2/en/country/HND?downloadformat=csv}
+  \item \textbf{Banco Mundial, España} (\texttt{WB\_ESP.zip}): \url{https://api.worldbank.org/v2/en/country/ESP?downloadformat=csv}
+  \item \textbf{PNUD, Índice de Desarrollo Humano 2025} (\texttt{HDR25\_Composite\_indices\_complete\_time\_series.csv}): \url{https://hdr.undp.org/sites/default/files/2025_HDR/HDR25_Composite_indices_complete_time_series.csv}
+  \item \textbf{HDX, población por departamento de Honduras 2024} (\texttt{hnd\_admpop\_adm1\_2024.csv}): \url{https://data.humdata.org/dataset/6203b8df-ef66-4e55-baba-6d8547438a77/resource/6fb7fbab-b923-46b2-9645-152051371b7b/download/hnd_admpop_adm1_2024.csv}
+\end{itemize}
+
+En la columna \texttt{fuente} del CSV largo, los indicadores del Banco Mundial aparecen como \texttt{Banco Mundial WDI} y los del PNUD como \texttt{PNUD HDR 2025}.
+
+\subsection{unificar\_datos.py}
+
+El script une las fuentes en cuatro archivos de salida:
+
+\begin{itemize}
+  \item \texttt{grafana\_hnd\_esp\_largo.csv}: formato largo, con las columnas \texttt{fecha, anio, iso3, pais, categoria, indicador, unidad, valor, fuente, codigo}. Es la fuente del dashboard.
+  \item \texttt{grafana\_hnd\_esp\_ancho.csv}: una fila por país y año, con una columna por indicador. Sirve para tablas y hojas de cálculo.
+  \item \texttt{poblacion\_departamentos\_hnd.csv}: población por departamento, con las columnas \texttt{fecha, codigo\_departamento, departamento, poblacion, mujeres, hombres, pct\_nacional}.
+  \item \texttt{catalogo\_indicadores.csv}: código, nombre, categoría, unidad y descripción original de cada indicador.
+\end{itemize}
+
+El script recibe las rutas por argumento, con \verb|--entrada| (carpeta de descargas) y \verb|--salida| (carpeta de CSV). Según el planteamiento del proyecto, la lógica de cálculo es la del ETL probado con datos reales, y solo se añadieron los argumentos de rutas. Admite además \verb|--todos|, que incluye los cerca de 1500 indicadores del Banco Mundial en lugar de solo los del proyecto. El periodo procesado es de 1980 a 2025.
+
+La estructura del módulo es la siguiente. Un diccionario \texttt{INDICADORES} asocia cada código del Banco Mundial con su nombre corto, categoría y unidad. Las funciones \texttt{leer\_banco\_mundial}, \texttt{leer\_idh} y \texttt{leer\_departamentos} leen cada fuente, y \texttt{main} une los resultados y escribe los CSV.
+
+La salida de la corrida real registrada en el planteamiento del proyecto fue la siguiente:
+
+\begin{lstlisting}
+Banco Mundial: API_ESP_... -> 35 indicadores, 1613 datos
+Banco Mundial: API_HND_... -> 35 indicadores, 1659 datos
+IDH (PNUD): 340 datos, años 1990-2023
+Departamentos (HDX): 18 departamentos
+grafana_hnd_esp_largo.csv: 3110 filas, 42 indicadores
+\end{lstlisting}
+
+%% ------------------------------------------------------------------
+\section{Aprovisionamiento de Grafana y generador del dashboard}
+
+\subsection{Datasource MySQL}
+
+La plantilla \texttt{grafana/provisioning/datasources/mysql.yaml} define el datasource. Los valores entre \texttt{@@} se sustituyen en el paso 5 y la clave nunca se guarda en el repositorio:
+
+\begin{lstlisting}[language={}]
+apiVersion: 1
+datasources:
+  - name: PSA1 MySQL
+    type: mysql
+    uid: @@GRAFANA_DATASOURCE_UID@@
+    access: proxy
+    url: localhost:@@MYSQL_PUERTO@@
+    user: @@MYSQL_USUARIO_GRAFANA@@
+    isDefault: true
+    editable: false
+    jsonData:
+      database: @@MYSQL_BD@@
+      maxOpenConns: 10
+      maxIdleConns: 5
+      connMaxLifetime: 14400
+    secureJsonData:
+      password: "@@MYSQL_PASSWORD_GRAFANA@@"
+\end{lstlisting}
+
+El datasource es \texttt{editable: false}, así que no se modifica desde la interfaz. Su \texttt{uid} es \texttt{psa1-mysql}, que es la referencia que usan todos los paneles.
+
+\subsection{Proveedor de dashboards}
+
+La plantilla \texttt{grafana/provisioning/dashboards/psa1.yaml} crea el proveedor \texttt{psa1}, que lee los JSON de \texttt{/var/lib/grafana/dashboards/psa1}. Grafana revisa esa carpeta cada 10 segundos (\texttt{updateIntervalSeconds: 10}). Con \texttt{allowUiUpdates: false} los cambios hechos en la interfaz no se pueden guardar en el dashboard aprovisionado.
+
+\subsection{Generador del dashboard}
+
+El archivo \texttt{etl/generar\_dashboard.py} crea un panel por cada indicador. Solo usa la biblioteca estándar de Python. Sus funciones principales son:
+
+\begin{itemize}
+  \item \texttt{leer\_mysql}: consulta la tabla \texttt{indicador} ejecutando el cliente \texttt{mysql} como subproceso, con el archivo de configuración indicado por \verb|--mysql-cnf|.
+  \item \texttt{leer\_seed\_sql} y \texttt{leer\_csv}: alternativas que leen los títulos y términos del seed SQL y el catálogo CSV del repositorio. \texttt{leer\_csv} se usa con \verb|--solo-csv| o cuando MySQL no responde y no se indicó \verb|--estricto|.
+  \item \texttt{unidad\_grafana}: traduce la unidad del indicador. Si empieza por USD usa \texttt{currencyUSD}, si contiene \% usa \texttt{percent} y en los demás casos usa \texttt{short}.
+  \item \texttt{panel\_serie} y \texttt{panel\_stat}: construyen los paneles de series de tiempo y de último dato. Cada panel incluye su descripción, que es la definición corta del indicador y su fuente.
+  \item \texttt{construir}: organiza las filas y las posiciones de los paneles.
+\end{itemize}
+
+Con \verb|--estricto|, el generador termina con error si MySQL no responde, en lugar de sustituir la consulta por el catálogo CSV. En ese caso el paso 5 usa el JSON versionado del repositorio y emite un aviso. Solo falla si tampoco existe ese JSON.
+
+El dashboard tiene las características siguientes:
+
+\begin{itemize}
+  \item Título: \emph{Fundamentos Socioeconómicos: Honduras vs España}. UID: \texttt{psa1-hnd-esp}.
+  \item Rango de tiempo fijo, de 1980-01-01 a 2025-12-31, con zona horaria UTC.
+  \item Colores fijos por país: Honduras en azul y España en rojo, en todos los paneles.
+  \item Una variable \texttt{\$indicador} que alimenta el panel Explorador.
+\end{itemize}
+
+La Tabla~\ref{tab:filas} muestra el orden de las filas.
+
+\begin{table}[htbp]
+\centering
+\caption{Filas del dashboard}
+\label{tab:filas}
+\begin{tabular}{@{}clp{8cm}@{}}
+\toprule
+Orden & Fila & Paneles \\
+\midrule
+1 & Resumen & Estadísticas del último dato de PIB, PIB per cápita, IDH, población, internet y electricidad, más una tabla con el último valor de cada indicador \\
+2 & Población por departamento & Gráfica de barras de los 18 departamentos, gráfica circular del porcentaje nacional y tabla de población \\
+3 & Composición del PIB & Gráficas de barras de la composición del PIB por año, una para Honduras y otra para España \\
+4 & Evolución del IDH & IDH de Honduras y España, y sus cuatro componentes \\
+5 a 10 & Economía, Demografía, Educación, Infraestructura, Salud y Desarrollo humano & Un panel de series de tiempo por indicador de la categoría \\
+11 & Explorador & Serie de tiempo del indicador elegido en \texttt{\$indicador} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Capturas del dashboard}
+
+Las siguientes capturas muestran el dashboard generado. Las imágenes se encuentran en \texttt{docs/img/}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{img/01_resumen_y_departamentos.png}
+\caption{Resumen y población por departamento}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{img/02_idh_y_economia.png}
+\caption{IDH y economía}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{img/03_economia_demografia_educacion.png}
+\caption{Economía, demografía y educación}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{img/04_infraestructura_y_salud.png}
+\caption{Infraestructura y salud}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{img/05_desarrollo_humano_y_explorador.png}
+\caption{Desarrollo humano y explorador}
+\end{figure}
+
+\subsection{Acceso anónimo de solo lectura}
+\label{sec:anonimo}
+
+Con \verb|GRAFANA_ACCESO_ANONIMO="si"| en \texttt{config.env}, el paso 5 escribe en \texttt{/etc/sysconfig/grafana-server} el bloque siguiente, delimitado por marcas:
+
+\begin{lstlisting}[language={}]
+# >>> psa1 acceso anonimo >>>
+GF_AUTH_ANONYMOUS_ENABLED=true
+GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+# <<< psa1 acceso anonimo <<<
+\end{lstlisting}
+
+El rol anónimo está limitado a \texttt{Viewer}. El script rechaza cualquier otro valor de \texttt{GRAFANA\_ROL\_ANONIMO}. Con ese acceso, el dashboard se puede ver sin clave desde \texttt{http://<IP>:3000/d/psa1-hnd-esp}. El panel de administración sigue pidiendo usuario y clave.
+
+\textbf{Advertencia de seguridad.} Cualquier persona que alcance el puerto 3000 de la máquina puede ver el dashboard sin autenticarse. Si la máquina virtual está expuesta a otras redes, debe fijarse \texttt{GRAFANA\_ACCESO\_ANONIMO="no"}. Para desactivarlo en una instalación existente, se cambia el valor en \texttt{config.env} y se vuelve a ejecutar \verb|sudo ./install.sh --paso 5|. El paso elimina el bloque y reinicia Grafana solo si el bloque cambió.
+
+%% ------------------------------------------------------------------
+\section{Los 42 indicadores}
+
+La Tabla~\ref{tab:indicadores} lista los 42 indicadores del proyecto. Cada uno tiene un panel en el dashboard, y el script de verificación comprueba que ninguno falte. La columna \emph{Término del informe} indica a cuál de los ocho términos del informe corresponde el indicador. Cuando dice \emph{complementario}, el indicador no corresponde a un término del informe y se incluye como dato de apoyo.
+
+Además de estos 42 indicadores, el dashboard muestra la población por departamento de Honduras (18 departamentos, tabla \texttt{poblacion\_departamento}). Es el octavo término del informe y corresponde a la sección \emph{Población por departamento}, que el generador trata como panel obligatorio.
+
+\begin{longtable}{p{2.6cm}p{6.2cm}p{3.2cm}p{3.2cm}}
+\caption{Indicadores del proyecto} \label{tab:indicadores} \\
+\toprule
+Categoría & Indicador (\texttt{nombre}) & Código fuente & Término del informe \\
+\midrule
+\endfirsthead
+\toprule
+Categoría & Indicador (\texttt{nombre}) & Código fuente & Término del informe \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\footnotesize
+Economía & \texttt{pib\_usd} & \texttt{NY.GDP.MKTP.CD} & PIB \\
+Economía & \texttt{pib\_per\_capita\_usd} & \texttt{NY.GDP.PCAP.CD} & PIB \\
+Economía & \texttt{pib\_crecimiento\_pct} & \texttt{NY.GDP.MKTP.KD.ZG} & PIB \\
+Economía & \texttt{agricultura\_pct\_pib} & \texttt{NV.AGR.TOTL.ZS} & Composición del PIB \\
+Economía & \texttt{industria\_pct\_pib} & \texttt{NV.IND.TOTL.ZS} & Composición del PIB \\
+Economía & \texttt{servicios\_pct\_pib} & \texttt{NV.SRV.TOTL.ZS} & Composición del PIB \\
+Economía & \texttt{exportaciones\_usd} & \texttt{NE.EXP.GNFS.CD} & Balanza comercial \\
+Economía & \texttt{importaciones\_usd} & \texttt{NE.IMP.GNFS.CD} & Balanza comercial \\
+Economía & \texttt{exportaciones\_pct\_pib} & \texttt{NE.EXP.GNFS.ZS} & Balanza comercial \\
+Economía & \texttt{importaciones\_pct\_pib} & \texttt{NE.IMP.GNFS.ZS} & Balanza comercial \\
+Economía & \texttt{balanza\_comercial\_usd} & \texttt{calc.balanza} & Balanza comercial \\
+Economía & \texttt{balanza\_comercial\_pct\_pib} & \texttt{calc.balanza\_pct} & Balanza comercial \\
+Economía & \texttt{remesas\_pct\_pib} & \texttt{BX.TRF.PWKR.DT.GD.ZS} & complementario \\
+Economía & \texttt{inflacion\_pct} & \texttt{FP.CPI.TOTL.ZG} & complementario \\
+Demografía & \texttt{poblacion\_total} & \texttt{SP.POP.TOTL} & Población \\
+Demografía & \texttt{poblacion\_urbana\_pct} & \texttt{SP.URB.TOTL.IN.ZS} & Población \\
+Demografía & \texttt{poblacion\_rural\_pct} & \texttt{SP.RUR.TOTL.ZS} & Población \\
+Demografía & \texttt{crecimiento\_poblacion\_pct} & \texttt{SP.POP.GROW} & Población \\
+Demografía & \texttt{fecundidad\_hijos\_por\_mujer} & \texttt{SP.DYN.TFRT.IN} & complementario \\
+Demografía & \texttt{esperanza\_vida\_anios} & \texttt{SP.DYN.LE00.IN} & Cobertura de salud \\
+Educación & \texttt{alfabetizacion\_adultos\_pct} & \texttt{SE.ADT.LITR.ZS} & complementario \\
+Educación & \texttt{matricula\_neta\_primaria\_pct} & \texttt{SE.PRM.NENR} & complementario \\
+Educación & \texttt{matricula\_neta\_secundaria\_pct} & \texttt{SE.SEC.NENR} & complementario \\
+Educación & \texttt{matricula\_bruta\_terciaria\_pct} & \texttt{SE.TER.ENRR} & complementario \\
+Educación & \texttt{gasto\_educacion\_pct\_pib} & \texttt{SE.XPD.TOTL.GD.ZS} & complementario \\
+Infraestructura & \texttt{electricidad\_total\_pct} & \texttt{EG.ELC.ACCS.ZS} & Energía eléctrica \\
+Infraestructura & \texttt{electricidad\_urbana\_pct} & \texttt{EG.ELC.ACCS.UR.ZS} & Energía eléctrica \\
+Infraestructura & \texttt{electricidad\_rural\_pct} & \texttt{EG.ELC.ACCS.RU.ZS} & Energía eléctrica \\
+Infraestructura & \texttt{internet\_usuarios\_pct} & \texttt{IT.NET.USER.ZS} & Penetración de internet \\
+Infraestructura & \texttt{lineas\_moviles\_por\_100} & \texttt{IT.CEL.SETS.P2} & Penetración de internet \\
+Infraestructura & \texttt{banda\_ancha\_fija\_por\_100} & \texttt{IT.NET.BBND.P2} & Penetración de internet \\
+Salud & \texttt{gasto\_salud\_total\_pct\_pib} & \texttt{SH.XPD.CHEX.GD.ZS} & Cobertura de salud \\
+Salud & \texttt{gasto\_salud\_publico\_pct\_pib} & \texttt{SH.XPD.GHED.GD.ZS} & Cobertura de salud \\
+Salud & \texttt{gasto\_bolsillo\_pct\_gasto\_salud} & \texttt{SH.XPD.OOPC.CH.ZS} & Cobertura de salud \\
+Salud & \texttt{medicos\_por\_1000\_hab} & \texttt{SH.MED.PHYS.ZS} & Cobertura de salud \\
+Salud & \texttt{camas\_hospital\_por\_1000\_hab} & \texttt{SH.MED.BEDS.ZS} & Cobertura de salud \\
+Salud & \texttt{mortalidad\_infantil\_por\_1000} & \texttt{SP.DYN.IMRT.IN} & Cobertura de salud \\
+Desarrollo humano & \texttt{idh} & \texttt{HDR.hdi} & IDH \\
+Desarrollo humano & \texttt{idh\_esperanza\_vida} & \texttt{HDR.le} & IDH \\
+Desarrollo humano & \texttt{idh\_anios\_esperados\_escolaridad} & \texttt{HDR.eys} & IDH \\
+Desarrollo humano & \texttt{idh\_anios\_promedio\_escolaridad} & \texttt{HDR.mys} & IDH \\
+Desarrollo humano & \texttt{idh\_ingreso\_per\_capita\_ppa} & \texttt{HDR.gnipc} & IDH \\
+\end{longtable}
+
+%% ------------------------------------------------------------------
+\section{Verificación}
+\label{sec:verificacion}
+
+El paso 7 ejecuta \texttt{scripts/07\_verificar.sh}, que realiza 18 comprobaciones agrupadas así:
+
+\begin{enumerate}
+  \item \textbf{Servicios y red (3).} \texttt{mysqld} activo, \texttt{grafana-server} activo y puerto 3000 escuchando.
+  \item \textbf{Base de datos (7).} Conteos de \texttt{indicador} (42), \texttt{pais} (2), \texttt{departamento} (18), \texttt{poblacion\_departamento} (18) y \texttt{valor\_indicador} (al menos 3000). Además, el IDH de 2023 de Honduras (0.645) y de España (0.918) en \texttt{v\_series}.
+  \item \textbf{Firewall y SELinux (2).} Puerto \texttt{3000/tcp} abierto en firewalld y SELinux en Enforcing.
+  \item \textbf{Grafana (3).} \texttt{/api/health} responde con la base de datos en estado ok, el datasource responde OK en \texttt{/health} y la búsqueda \texttt{/api/search?query=Honduras} encuentra el dashboard.
+  \item \textbf{Dashboard (3).} La API carga el dashboard, la cobertura confirma un panel por indicador y el panel de departamentos, y todas las consultas de los paneles responden sin error mediante \texttt{/api/ds/query}.
+\end{enumerate}
+
+La comprobación de cobertura lee el JSON del dashboard que devuelve la API, no el archivo del repositorio. Verifica que cada uno de los 42 nombres de la base aparezca en un panel de serie de tiempo dentro de la fila de su categoría, con el título y la categoría correctos. La consulta de cada panel se ejecuta con \texttt{/api/ds/query} y se considera un error si devuelve un fallo o ninguna fila.
+
+El script admite la variable \texttt{VERIFICAR\_DASH\_JSON}, que sustituye la consulta a la API por un archivo local. Sirve para comprobar que la verificación detecta un dashboard incompleto, por ejemplo una copia a la que se le quitó un panel.
+
+Al final, el script imprime el resumen con cada resultado, la dirección de Grafana, el usuario y la ruta de las credenciales. En la prueba de instalación limpia, las 18 comprobaciones pasaron.
+
+%% ------------------------------------------------------------------
+\section{Notas y limitaciones}
+
+Los siguientes puntos son características de los datos o del entorno, no errores del sistema. No deben corregirse artificialmente:
+
+\begin{itemize}
+  \item \textbf{España sin composición del PIB antes de 1995.} El Banco Mundial no publica la composición sectorial del PIB de España antes de ese año.
+  \item \textbf{Electricidad de España plana.} Los indicadores de electricidad de España tienen un valor constante en toda la serie (100 \%).
+  \item \textbf{Educación con pocos datos de España.} Algunos indicadores, como la alfabetización de adultos, casi no tienen datos para España.
+  \item \textbf{IDH desde 1990.} El PNUD no calcula el IDH antes de 1990.
+  \item \textbf{Gasto en salud desde 2000.} Los indicadores de gasto en salud comienzan en el año 2000.
+  \item \textbf{Un solo país en algunos paneles.} Un panel con datos de un solo país es correcto: muestra lo que existe y no se oculta.
+  \item \textbf{Usuario root de MySQL.} El proyecto no define una clave para \texttt{root}. El acceso administrativo se hace como root del sistema, por el socket Unix local, y MySQL solo escucha en \texttt{127.0.0.1}.
+  \item \textbf{Clave de Grafana.} Una versión anterior del script pasaba la clave de administración como argumento de línea de comandos, de modo que era visible un instante en \texttt{ps}. Ya está corregido: la clave viaja por la entrada estándar del CLI y por un archivo de configuración de modo 600.
+  \item \textbf{Script opcional ausente.} La opción \verb|--con-mqtt| espera \texttt{scripts/08\_nodered\_mqtt.sh}, que no forma parte del repositorio actual.
+  \item \textbf{Dependencia de las fuentes.} Si una fuente cambia su formato, el ETL puede fallar en la validación. En ese caso el sistema usa el respaldo de \texttt{data/respaldo/}, que puede quedar desactualizado.
+\end{itemize}
+
+%% ------------------------------------------------------------------
+\section{Solución de problemas}
+
+\begin{itemize}
+  \item \textbf{El servidor rechaza \texttt{LOAD DATA LOCAL INFILE}.} Revise que \texttt{/etc/my.cnf.d/psa1.cnf} tenga \texttt{local\_infile=1} en \texttt{[mysqld]} y \texttt{local-infile=1} en \texttt{[mysql]}. Confirme el valor con \verb|mysql -uroot -N -B -e "SELECT @@GLOBAL.local_infile"|, que debe devolver 1. Si cambió, reinicie \texttt{mysqld}.
+  \item \textbf{SELinux bloquea un proceso.} No desactive SELinux. Consulte las denegaciones con \texttt{ausearch -m avc -ts recent | audit2why}, restaure los contextos con \texttt{restorecon -Rv /etc/grafana/provisioning /var/lib/grafana/dashboards} y vuelva a verificar con \texttt{getenforce}. Si hace falta un booleano o un contexto adicional, documente el cambio.
+  \item \textbf{El puerto 3000 no responde desde otra máquina.} Revise \verb|firewall-cmd --list-ports|. Si falta \texttt{3000/tcp}, ejecute \verb|firewall-cmd --permanent --add-port=3000/tcp| y después \verb|firewall-cmd --reload|.
+  \item \textbf{Nombre de paquete de MySQL distinto en Rocky 10.} En Rocky 10.3 el paquete del servidor es \texttt{mysql8.4-server}. Si el repositorio cambia, consulte los nombres disponibles con \texttt{dnf info} y ajuste \texttt{MYSQL\_PAQUETES\_CANDIDATOS} en \texttt{config.env}.
+  \item \textbf{Instalación aborta por MariaDB.} El paso 1 se detiene si está instalado \texttt{mariadb-server}. Desinstálelo antes de repetir la instalación, o utilice otra máquina virtual.
+  \item \textbf{Grafana no inicia.} Revise el estado con \texttt{systemctl status grafana-server}, el registro con \texttt{journalctl -u grafana-server} y la salud con \texttt{curl -s localhost:3000/api/health}.
+  \item \textbf{El datasource no conecta con MySQL.} Verifique que \texttt{grafana\_ro} puede entrar con la clave de \texttt{/root/.psa1\_credenciales} (\texttt{MYSQL\_PASSWORD\_GRAFANA}). Revise también el archivo \texttt{/etc/grafana/provisioning/datasources/psa1-mysql.yaml}, que debe existir con modo 640. Después, ejecute \verb|sudo ./install.sh --paso 5|.
+  \item \textbf{Versión de Python insuficiente.} El paso 0 comprueba que \texttt{python3} pueda crear entornos virtuales. Si falla, instale los paquetes \texttt{python3} y \texttt{python3-pip} y vuelva a ejecutar el paso.
+  \item \textbf{Detalle de un fallo.} Revise siempre \texttt{/var/log/psa1-install.log}. El mensaje de pantalla indica el paso y el archivo donde ocurrió el error.
+\end{itemize}
+
+%% ------------------------------------------------------------------
+\section{Cómo actualizar los datos}
+
+Para incorporar nuevos datos de las fuentes oficiales, repita los pasos 2 a 4 en orden. Cada paso puede ejecutarse por separado:
+
+\begin{lstlisting}[language=bash]
+sudo ./install.sh --paso 2   # descarga las fuentes
+sudo ./install.sh --paso 3   # ejecuta el ETL
+sudo ./install.sh --paso 4   # recarga MySQL
+\end{lstlisting}
+
+El paso 3 necesita los archivos que dejó el paso 2, y el paso 4 necesita los CSV que dejó el paso 3. La carga es idempotente, así que repetirla no duplica datos. Si cambia la lista de indicadores, ejecute también el paso 5 para regenerar el dashboard, y después el paso 7 para verificar la cobertura de los 42 indicadores.
+
+\end{document}
