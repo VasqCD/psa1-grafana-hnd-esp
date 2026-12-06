@@ -147,6 +147,8 @@ restorecon -Rv "${DIR_DS}" "${DIR_DB}" "${DIR_DB_PADRE}" >/dev/null 2>&1 || true
 MARCA_INI="# >>> psa1 acceso anonimo >>>"
 MARCA_FIN="# <<< psa1 acceso anonimo <<<"
 BLOQUE_ANON=""
+# El rol anonimo solo puede ser Viewer (lectura): cualquier otro valor se rechaza
+[[ "${GRAFANA_ROL_ANONIMO}" == "Viewer" ]] || error "GRAFANA_ROL_ANONIMO debe ser Viewer (solo lectura), no ${GRAFANA_ROL_ANONIMO}"
 if [[ "${GRAFANA_ACCESO_ANONIMO}" == "si" ]]; then
     BLOQUE_ANON="${MARCA_INI}
 GF_AUTH_ANONYMOUS_ENABLED=true
