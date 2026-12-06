@@ -5,7 +5,7 @@
 #
 # Uso:
 #   sudo ./install.sh                 instalacion completa
-#   sudo ./install.sh --sin-descarga  usa data/respaldo/ (omite pasos 2 y 3)
+#   sudo ./install.sh --sin-descarga  usa data/respaldo/ (los pasos 2 y 3 lo respetan)
 #   sudo ./install.sh --paso N        corre solo el paso N (0 a 7)
 #   sudo ./install.sh --con-mqtt      ademas instala Mosquitto + Node-RED (opcional)
 # ---------------------------------------------------------------
@@ -25,7 +25,7 @@ while [[ $# -gt 0 ]]; do
         --sin-descarga) SIN_DESCARGA=1 ;;
         --con-mqtt)     CON_MQTT=1 ;;
         --paso)
-            [[ -n "${2:-}" ]] || error "--paso necesita un numero (0 a 7)"
+            [[ "${2:-}" =~ ^[0-7]$ ]] || error "--paso necesita un numero de 0 a 7"
             SOLO_PASO="$2"; shift ;;
         -h|--help)
             sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -64,7 +64,12 @@ msg "Log completo: ${LOG_INSTALL}"
 ejecutar_paso() {
     local num="$1" script="$2" desc="$3"
     paso "$((num + 1))" "${desc}"
-    bash "${DIR}/scripts/${script}" >>"${LOG_INSTALL}" 2>&1 3>&1 || {
+    # Con --sin-descarga no se baja nada: el paso 2 se omite (el 3 copia el respaldo)
+    if [[ "${SIN_DESCARGA}" -eq 1 && "${num}" -eq 2 ]]; then
+        paso_omitido "--sin-descarga"
+        return 0
+    fi
+    bash "${DIR}/scripts/${script}" >>"${LOG_INSTALL}" 2>&1 || {
         local codigo=$?
         printf '\n%s[ERROR]%s fallo el paso %s (%s), codigo %s\n' \
             "${C_ROJO}" "${C_FIN}" "${num}" "${script}" "${codigo}" >&3
@@ -87,7 +92,7 @@ done
 if [[ "${CON_MQTT}" -eq 1 && -z "${SOLO_PASO}" ]]; then
     if [[ -x "${DIR}/scripts/08_nodered_mqtt.sh" ]]; then
         msg "Paso opcional: Node-RED + MQTT"
-        bash "${DIR}/scripts/08_nodered_mqtt.sh" >>"${LOG_INSTALL}" 2>&1 3>&1
+        bash "${DIR}/scripts/08_nodered_mqtt.sh" >>"${LOG_INSTALL}" 2>&1
     else
         aviso "--con-mqtt: scripts/08_nodered_mqtt.sh todavia no existe (fase 9 opcional)"
     fi

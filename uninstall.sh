@@ -4,7 +4,7 @@
 # DESTRUCTIVO: borra la BD, los datos descargados y (opcional) los paquetes.
 # Pide confirmacion antes de borrar. Con --si no pregunta.
 # Uso: sudo ./uninstall.sh [--si] [--paquetes]
-#   --paquetes  tambien desinstala mysql-server y grafana
+#   --paquetes  tambien desinstala MySQL (mysql8.4*) y grafana
 # ---------------------------------------------------------------
 set -Eeuo pipefail
 
@@ -27,7 +27,7 @@ done
 if [[ "${CONFIRMADO}" -ne 1 ]]; then
     echo "Esto borrara: BD '${MYSQL_BD}', usuarios MySQL del proyecto, ${PSA1_HOME},"
     echo "el dashboard y el datasource de Grafana, y ${ARCHIVO_CREDENCIALES}."
-    [[ "${QUITAR_PAQUETES}" -eq 1 ]] && echo "TAMBIEN desinstalara los paquetes mysql-server y grafana."
+    [[ "${QUITAR_PAQUETES}" -eq 1 ]] && echo "TAMBIEN desinstalara MySQL (y borrara /var/lib/mysql) y Grafana."
     read -r -p "Escribe SI para continuar: " r
     [[ "${r}" == "SI" ]] || error "Cancelado."
 fi
@@ -44,7 +44,7 @@ rm -f "${MYSQL_CNF_PSA1}"
 # --- 2. Grafana: quitar aprovisionamiento y dashboards del proyecto ---
 rm -f "${GRAFANA_DIR_PROV}/datasources/mysql.yaml" "${GRAFANA_DIR_PROV}/dashboards/psa1.yaml"
 rm -rf "${GRAFANA_DIR_DASHBOARDS}"
-systemctl is-active --quiet "${GRAFANA_SERVICIO}" && systemctl restart "${GRAFANA_SERVICIO}" || true
+if servicio_activo "${GRAFANA_SERVICIO}"; then systemctl restart "${GRAFANA_SERVICIO}"; fi
 
 # --- 3. Firewall ---
 if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
@@ -59,7 +59,8 @@ rm -f "${ARCHIVO_CREDENCIALES}"
 # --- 5. Paquetes (solo si se pidio) ---
 if [[ "${QUITAR_PAQUETES}" -eq 1 ]]; then
     systemctl disable --now "${GRAFANA_SERVICIO}" "${MYSQL_SERVICIO}" 2>/dev/null || true
-    dnf -y remove grafana "${MYSQL_PAQUETE}" || true
+    dnf -y remove grafana 'mysql8.4*' mysql-server mysql || true
+    rm -rf /var/lib/mysql /var/log/mysql /root/.my.cnf
     rm -f /etc/yum.repos.d/grafana.repo
 fi
 
