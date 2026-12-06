@@ -268,7 +268,7 @@ def construir(indicadores, ds_uid, uid):
                            "footer": {"show": False}}}, 24, 12)
 
     # ---- Row 1: Panel obligatorio 1, poblacion por departamento ----
-    b.fila("Panel obligatorio 1: Población por departamento")
+    b.fila("Población por departamento")
     sql_dep = ("SELECT d.nombre AS departamento, p.poblacion AS poblacion "
                "FROM poblacion_departamento p JOIN departamento d ON d.codigo = p.departamento_codigo "
                "WHERE p.anio = (SELECT MAX(anio) FROM poblacion_departamento) "
@@ -322,7 +322,7 @@ def construir(indicadores, ds_uid, uid):
               12, 8)
 
     # ---- Row 2: Panel obligatorio 2, composicion del PIB ----
-    b.fila("Panel obligatorio 2: Composición del PIB")
+    b.fila("Composición del PIB")
     desc_pib = ("Participación de agricultura, industria y servicios en el PIB (% del PIB), "
                 "apiladas por año. Fuente: Banco Mundial WDI. España no tiene composición "
                 "antes de 1995.")
@@ -346,7 +346,7 @@ def construir(indicadores, ds_uid, uid):
                                "tooltip": {"mode": "multi", "sort": "none"}}}, 12, 10)
 
     # ---- Row 3: Panel obligatorio 3, evolucion del IDH ----
-    b.fila("Panel obligatorio 3: Evolución del IDH")
+    b.fila("Evolución del IDH")
     idh = por_nombre.get("idh")
     if idh:
         b.agregar(panel_serie(idh["titulo"] + ": Honduras vs España", descripcion_panel(idh),
@@ -354,7 +354,7 @@ def construir(indicadores, ds_uid, uid):
     for nombre in COMPONENTES_IDH:
         if nombre in por_nombre:
             i = por_nombre[nombre]
-            b.agregar(panel_serie(f"Componente del IDH: {i['titulo']}", descripcion_panel(i),
+            b.agregar(panel_serie(f"Componente del IDH: {i['titulo'].removeprefix('IDH: ')}", descripcion_panel(i),
                                   sql_serie(nombre), unidad_grafana(i["unidad"])), 12, 8)
 
     # ---- Rows 4 a 9: una row por categoria, un panel por indicador ----

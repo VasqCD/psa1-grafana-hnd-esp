@@ -98,4 +98,15 @@ if [[ "${CON_MQTT}" -eq 1 && -z "${SOLO_PASO}" ]]; then
     fi
 fi
 
-msg "${C_VERDE}Instalacion terminada.${C_FIN}"
+# --- Resumen final: lo que necesita quien instala para entrar ---
+if [[ -z "${SOLO_PASO}" || "${SOLO_PASO}" == "7" ]]; then
+    IP_VM="$(hostname -I 2>/dev/null | awk '{print $1}')"
+    CLAVE_GRAFANA="$(cred_get "${CRED_GRAFANA_ADMIN}")"
+    msg ""
+    msg "${C_VERDE}${C_NEGRITA}Instalacion terminada: MySQL y Grafana desplegados.${C_FIN}"
+    msg "  Dashboard : http://${IP_VM:-localhost}:${GRAFANA_PUERTO}/d/${GRAFANA_DASHBOARD_UID}"
+    msg "  Usuario   : ${GRAFANA_USUARIO_ADMIN}"
+    msg "  Clave     : ${CLAVE_GRAFANA:-(ver ${ARCHIVO_CREDENCIALES})}"
+    msg "  Credenciales de MySQL y Grafana: ${ARCHIVO_CREDENCIALES} (solo root)"
+    msg "  Log completo: ${LOG_INSTALL}"
+fi

@@ -641,7 +641,7 @@
     {
       "id": 9,
       "type": "row",
-      "title": "Panel obligatorio 1: Población por departamento",
+      "title": "Población por departamento",
       "collapsed": false,
       "panels": [],
       "gridPos": {
@@ -850,7 +850,7 @@
     {
       "id": 13,
       "type": "row",
-      "title": "Panel obligatorio 2: Composición del PIB",
+      "title": "Composición del PIB",
       "collapsed": false,
       "panels": [],
       "gridPos": {
@@ -1071,7 +1071,7 @@
     {
       "id": 16,
       "type": "row",
-      "title": "Panel obligatorio 3: Evolución del IDH",
+      "title": "Evolución del IDH",
       "collapsed": false,
       "panels": [],
       "gridPos": {
@@ -1175,7 +1175,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Componente del IDH: IDH: esperanza de vida al nacer (años)",
+      "title": "Componente del IDH: esperanza de vida al nacer (años)",
       "description": "Componente de salud del IDH: años que viviría un recién nacido con los patrones de mortalidad actuales. Fuente: PNUD HDR 2025.",
       "targets": [
         {
@@ -1266,7 +1266,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Componente del IDH: IDH: años esperados de escolaridad",
+      "title": "Componente del IDH: años esperados de escolaridad",
       "description": "Componente de educación del IDH: años de escolaridad que un niño en edad de ingresar a la escuela puede esperar recibir. Fuente: PNUD HDR 2025.",
       "targets": [
         {
@@ -1357,7 +1357,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Componente del IDH: IDH: años promedio de escolaridad",
+      "title": "Componente del IDH: años promedio de escolaridad",
       "description": "Componente de educación del IDH: años promedio de escolaridad de la población de 25 años o más. Fuente: PNUD HDR 2025.",
       "targets": [
         {
@@ -1448,7 +1448,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Componente del IDH: IDH: ingreso nacional bruto per cápita (USD PPA 2021)",
+      "title": "Componente del IDH: ingreso nacional bruto per cápita (USD PPA 2021)",
       "description": "Componente de ingreso del IDH: ingreso nacional bruto por persona, en dólares de paridad de poder adquisitivo de 2021. Fuente: PNUD HDR 2025.",
       "targets": [
         {
